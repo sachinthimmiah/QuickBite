@@ -1,0 +1,1210 @@
+<div class="owner-layout">
+
+  <aside class="sidebar">
+
+    <div class="brand">
+      <h1>QuickBite</h1>
+      <span>Restaurant Partner</span>
+    </div>
+
+    <div class="owner-info">
+      <div class="avatar">
+        {{ user?.name?.charAt(0)?.toUpperCase() }}
+      </div>
+
+      <div>
+        <strong>{{ user?.name }}</strong>
+        <small>Restaurant Owner</small>
+      </div>
+    </div>
+
+    <nav>
+      @for (item of navigation; track item.key) {
+
+        <button
+          [class.active]="section === item.key"
+          [disabled]="busy"
+          (click)="openSection(item.key)">
+          {{ item.label }}
+        </button>
+
+      }
+    </nav>
+
+    <button
+      class="logout-button"
+      [disabled]="busy"
+      (click)="logout()">
+      Logout
+    </button>
+
+  </aside>
+
+  <main class="main-content">
+
+    <header class="topbar">
+
+      <div>
+        <h2>Restaurant Partner Portal</h2>
+        <p>Manage your QuickBite business</p>
+      </div>
+
+      <button
+        class="secondary"
+        [disabled]="busy"
+        (click)="refresh()">
+        {{ busy ? 'Please wait...' : 'Refresh' }}
+      </button>
+
+    </header>
+
+    @if (error) {
+      <div class="alert error">{{ error }}</div>
+    }
+
+    @if (message) {
+      <div class="alert success">{{ message }}</div>
+    }
+
+    @if (busy) {
+      <div class="loading-bar"></div>
+    }
+
+    @if (section !== 'restaurants' && section !== 'profile') {
+
+      <div class="restaurant-selector">
+
+        <label>Select Restaurant</label>
+
+        <select
+          [ngModel]="selectedRestaurantId"
+          (ngModelChange)="selectRestaurant($event)"
+          [disabled]="busy">
+
+          <option [ngValue]="null">
+            Select a restaurant
+          </option>
+
+          @for (restaurant of restaurants; track restaurant.id) {
+
+            <option [ngValue]="restaurant.id">
+              {{ restaurant.name }}
+            </option>
+
+          }
+
+        </select>
+
+      </div>
+
+    }
+
+    @if (!selectedRestaurant &&
+         section !== 'restaurants' &&
+         section !== 'profile') {
+
+      <div class="empty-state">
+
+        <h3>No restaurant selected</h3>
+
+        <p>Create or select a restaurant to continue.</p>
+
+        <button
+          class="primary"
+          [disabled]="busy"
+          (click)="openSection('restaurants')">
+          Manage Restaurants
+        </button>
+
+      </div>
+
+    }
+
+    @if (section === 'dashboard' && selectedRestaurant) {
+
+      <div class="section-heading">
+        <div>
+          <h2>Dashboard</h2>
+          <p>Overview of {{ selectedRestaurant.name }}</p>
+        </div>
+      </div>
+
+      <div class="stats-grid">
+
+        <div class="stat-card">
+          <span>My Restaurants</span>
+          <h2>{{ restaurants.length }}</h2>
+        </div>
+
+        <div class="stat-card">
+          <span>Menu Items</span>
+          <h2>{{ menuItems.length }}</h2>
+        </div>
+
+        <div class="stat-card">
+          <span>Available Menu Items</span>
+          <h2>{{ availableMenuItems.length }}</h2>
+        </div>
+
+        <div class="stat-card">
+          <span>Total Orders</span>
+          <h2>{{ orders.length }}</h2>
+        </div>
+
+        <div class="stat-card">
+          <span>Active Orders</span>
+          <h2>{{ activeOrders.length }}</h2>
+        </div>
+
+        <div class="stat-card">
+          <span>Completed Orders</span>
+          <h2>{{ completedOrders.length }}</h2>
+        </div>
+
+        <div class="stat-card">
+          <span>Completed Order Value</span>
+          <h2>{{ revenue | currency:'INR' }}</h2>
+        </div>
+
+        <div class="stat-card">
+          <span>Low Stock Items</span>
+          <h2>{{ lowStockCount }}</h2>
+        </div>
+
+      </div>
+
+      <div class="panel">
+
+        <div class="section-heading">
+
+          <h3>Recent Orders</h3>
+
+          <button
+            class="secondary"
+            (click)="openSection('orders')">
+            View All
+          </button>
+
+        </div>
+
+        <div class="table-wrapper">
+
+          <table>
+
+            <thead>
+              <tr>
+                <th>Order</th>
+                <th>Amount</th>
+                <th>Status</th>
+                <th>Date</th>
+              </tr>
+            </thead>
+
+            <tbody>
+
+              @for (order of orders.slice(0, 5); track order.orderId) {
+
+                <tr>
+                  <td>#{{ order.orderId }}</td>
+                  <td>{{ order.totalAmount | currency:'INR' }}</td>
+                  <td>
+                    <span class="badge">
+                      {{ order.orderStatus }}
+                    </span>
+                  </td>
+                  <td>{{ order.createdAt | date:'medium' }}</td>
+                </tr>
+
+              } @empty {
+
+                <tr>
+                  <td colspan="4">No orders found.</td>
+                </tr>
+
+              }
+
+            </tbody>
+
+          </table>
+
+        </div>
+
+      </div>
+
+    }
+
+    @if (section === 'restaurants') {
+
+      <div class="section-heading">
+
+        <div>
+          <h2>My Restaurants</h2>
+          <p>Create and manage your restaurants</p>
+        </div>
+
+        <button
+          class="primary"
+          [disabled]="busy"
+          (click)="openCreateRestaurant()">
+          + Add Restaurant
+        </button>
+
+      </div>
+
+      @if (restaurantFormVisible) {
+
+        <form
+          class="panel"
+          (ngSubmit)="saveRestaurant()">
+
+          <h3>
+            {{ editingRestaurantId ? 'Edit Restaurant' : 'Create Restaurant' }}
+          </h3>
+
+          <div class="form-grid">
+
+            <div class="field">
+
+              <label>Restaurant Name</label>
+
+              <input
+                name="restaurantName"
+                [(ngModel)]="restaurantForm.name"
+                maxlength="100"
+                required>
+
+            </div>
+
+            <div class="field">
+
+              <label>Category</label>
+
+              <input
+                name="category"
+                [(ngModel)]="restaurantForm.category"
+                placeholder="South Indian, Chinese...">
+
+            </div>
+
+            <div class="field">
+
+              <label>Food Type</label>
+
+              <select
+                name="restaurantFoodType"
+                [(ngModel)]="restaurantForm.foodType">
+
+                <option [ngValue]="null">Not specified</option>
+                <option value="VEG">Vegetarian</option>
+                <option value="NONVEG">Non-Vegetarian</option>
+
+              </select>
+
+            </div>
+
+            <div class="field">
+
+              <label>Address</label>
+
+              <input
+                name="address"
+                [(ngModel)]="restaurantForm.address"
+                required>
+
+            </div>
+
+            <div class="field full-width">
+
+              <label>Description</label>
+
+              <textarea
+                name="description"
+                [(ngModel)]="restaurantForm.discription"
+                rows="3">
+              </textarea>
+
+            </div>
+
+            <label class="checkbox-field">
+
+              <input
+                type="checkbox"
+                name="restaurantAvailable"
+                [(ngModel)]="restaurantForm.available">
+
+              Restaurant Open
+
+            </label>
+
+          </div>
+
+          <div class="actions">
+
+            <button
+              type="submit"
+              class="primary"
+              [disabled]="busy">
+              Save Restaurant
+            </button>
+
+            <button
+              type="button"
+              class="secondary"
+              [disabled]="busy"
+              (click)="cancelRestaurantForm()">
+              Cancel
+            </button>
+
+          </div>
+
+        </form>
+
+      }
+
+      <div class="restaurant-grid">
+
+        @for (restaurant of restaurants; track restaurant.id) {
+
+          <article class="restaurant-card">
+
+            @if (restaurantImages[restaurant.id]) {
+
+              <img
+                class="cover-image"
+                [src]="restaurantImages[restaurant.id]"
+                [alt]="restaurant.name">
+
+            } @else {
+
+              <div class="image-placeholder">
+                No restaurant image
+              </div>
+
+            }
+
+            <div class="card-body">
+
+              <div class="section-heading">
+
+                <h3>{{ restaurant.name }}</h3>
+
+                <span
+                  class="badge"
+                  [class.available]="restaurant.available"
+                  [class.unavailable]="!restaurant.available">
+
+                  {{ restaurant.available ? 'OPEN' : 'CLOSED' }}
+
+                </span>
+
+              </div>
+
+              <p>{{ restaurant.address }}</p>
+              <p>{{ restaurant.discription }}</p>
+              <p>{{ restaurant.category }} · {{ restaurant.foodType }}</p>
+
+              <div class="actions">
+
+                <button
+                  class="primary"
+                  [disabled]="busy"
+                  (click)="openEditRestaurant(restaurant)">
+                  Edit
+                </button>
+
+                <button
+                  class="secondary"
+                  [disabled]="busy"
+                  (click)="toggleRestaurant(restaurant)">
+
+                  {{ restaurant.available ? 'Close' : 'Open' }}
+
+                </button>
+
+                <button
+                  class="danger"
+                  [disabled]="busy"
+                  (click)="deleteRestaurant(restaurant)">
+                  Delete
+                </button>
+
+              </div>
+
+              <div class="image-actions">
+
+                <label class="file-label">
+
+                  Upload / Replace Image
+
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    [disabled]="busy"
+                    (change)="uploadRestaurantImage(restaurant.id, $event)">
+
+                </label>
+
+                @if (restaurant.imageObjectPath) {
+
+                  <button
+                    class="danger"
+                    [disabled]="busy"
+                    (click)="removeRestaurantImage(restaurant.id)">
+                    Remove Image
+                  </button>
+
+                }
+
+              </div>
+
+            </div>
+
+          </article>
+
+        } @empty {
+
+          <div class="empty-state">
+            <h3>No restaurants yet</h3>
+            <p>Create your first restaurant.</p>
+          </div>
+
+        }
+
+      </div>
+
+    }
+
+    @if (section === 'menu' && selectedRestaurant) {
+
+      <div class="section-heading">
+
+        <div>
+          <h2>Menu Management</h2>
+          <p>{{ selectedRestaurant.name }}</p>
+        </div>
+
+        <button
+          class="primary"
+          [disabled]="busy"
+          (click)="openCreateMenu()">
+          + Add Food Item
+        </button>
+
+      </div>
+
+      @if (menuFormVisible) {
+
+        <form class="panel" (ngSubmit)="saveMenu()">
+
+          <h3>
+            {{ editingMenuItemId ? 'Edit Food Item' : 'Create Food Item' }}
+          </h3>
+
+          <div class="form-grid">
+
+            <div class="field">
+
+              <label>Food Name</label>
+
+              <input
+                name="foodName"
+                [(ngModel)]="menuForm.name"
+                required>
+
+            </div>
+
+            <div class="field">
+
+              <label>Price (₹)</label>
+
+              <input
+                type="number"
+                name="price"
+                min="0.01"
+                step="0.01"
+                [(ngModel)]="menuForm.price"
+                required>
+
+            </div>
+
+            <div class="field">
+
+              <label>Food Type</label>
+
+              <select
+                name="foodType"
+                [(ngModel)]="menuForm.foodType">
+
+                <option [ngValue]="null">Not specified</option>
+                <option value="VEG">Vegetarian</option>
+                <option value="NONVEG">Non-Vegetarian</option>
+
+              </select>
+
+            </div>
+
+            <label class="checkbox-field">
+
+              <input
+                type="checkbox"
+                name="foodAvailable"
+                [(ngModel)]="menuForm.available">
+
+              Available
+
+            </label>
+
+          </div>
+
+          <div class="actions">
+
+            <button
+              type="submit"
+              class="primary"
+              [disabled]="busy">
+              Save Food Item
+            </button>
+
+            <button
+              type="button"
+              class="secondary"
+              [disabled]="busy"
+              (click)="cancelMenuForm()">
+              Cancel
+            </button>
+
+          </div>
+
+        </form>
+
+      }
+
+      <div class="restaurant-grid">
+
+        @for (item of menuItems; track item.id) {
+
+          <article class="restaurant-card">
+
+            @if (item.imageUrl) {
+
+              <img
+                class="cover-image"
+                [src]="item.imageUrl"
+                [alt]="item.name">
+
+            } @else {
+
+              <div class="image-placeholder">
+                No food image
+              </div>
+
+            }
+
+            <div class="card-body">
+
+              <h3>{{ item.name }}</h3>
+
+              <h3 class="price">
+                {{ item.price | currency:'INR' }}
+              </h3>
+
+              <span
+                class="badge"
+                [class.available]="item.available"
+                [class.unavailable]="!item.available">
+
+                {{ item.available ? 'AVAILABLE' : 'UNAVAILABLE' }}
+
+              </span>
+
+              <p>{{ item.foodType }}</p>
+
+              <div class="actions">
+
+                <button
+                  class="primary"
+                  [disabled]="busy"
+                  (click)="openEditMenu(item)">
+                  Edit
+                </button>
+
+                <button
+                  class="secondary"
+                  [disabled]="busy"
+                  (click)="toggleMenu(item)">
+
+                  {{ item.available ? 'Disable' : 'Enable' }}
+
+                </button>
+
+                <button
+                  class="danger"
+                  [disabled]="busy"
+                  (click)="deleteMenu(item)">
+                  Delete
+                </button>
+
+              </div>
+
+              <div class="image-actions">
+
+                <label class="file-label">
+
+                  Upload / Replace Image
+
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    [disabled]="busy"
+                    (change)="uploadMenuImage(item.id, $event)">
+
+                </label>
+
+                @if (item.imageUrl) {
+
+                  <button
+                    class="danger"
+                    [disabled]="busy"
+                    (click)="removeMenuImage(item.id)">
+                    Remove Image
+                  </button>
+
+                }
+
+              </div>
+
+            </div>
+
+          </article>
+
+        } @empty {
+
+          <div class="empty-state">
+            No menu items found.
+          </div>
+
+        }
+
+      </div>
+
+    }
+
+    @if (section === 'inventory' && selectedRestaurant) {
+
+      <div class="section-heading">
+
+        <div>
+          <h2>Inventory Management</h2>
+          <p>Manage available and reserved stock</p>
+        </div>
+
+      </div>
+
+      <form
+        class="panel"
+        (ngSubmit)="createInventory()">
+
+        <h3>Register New Inventory</h3>
+
+        <div class="form-grid">
+
+          <div class="field">
+
+            <label>Menu Item</label>
+
+            <select
+              name="inventoryItem"
+              [(ngModel)]="inventoryMenuItemId"
+              required>
+
+              <option [ngValue]="null">
+                Select Menu Item
+              </option>
+
+              @for (item of unregisteredInventoryItems; track item.id) {
+
+                <option [ngValue]="item.id">
+                  {{ item.name }}
+                </option>
+
+              }
+
+            </select>
+
+          </div>
+
+          <div class="field">
+
+            <label>Initial Available Quantity</label>
+
+            <input
+              type="number"
+              name="initialStock"
+              min="0"
+              step="1"
+              [(ngModel)]="initialStock"
+              required>
+
+          </div>
+
+        </div>
+
+        <button
+          type="submit"
+          class="primary"
+          [disabled]="busy || !inventoryMenuItemId">
+          Create Inventory
+        </button>
+
+      </form>
+
+      <div class="panel">
+
+        <h3>Current Inventory</h3>
+
+        <div class="table-wrapper">
+
+          <table>
+
+            <thead>
+              <tr>
+                <th>Menu Item</th>
+                <th>Available</th>
+                <th>Reserved</th>
+                <th>Status</th>
+                <th>Quantity</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+
+            <tbody>
+
+              @for (item of inventory; track item.id) {
+
+                <tr>
+
+                  <td>{{ getMenuName(item.menuItemId) }}</td>
+
+                  <td>{{ item.availableQuantity }}</td>
+
+                  <td>{{ item.reservedQuantity }}</td>
+
+                  <td>
+
+                    <span
+                      class="badge"
+                      [class.unavailable]="item.availableQuantity <= 5"
+                      [class.available]="item.availableQuantity > 5">
+
+                      {{
+                        item.availableQuantity === 0
+                          ? 'OUT OF STOCK'
+                          : item.availableQuantity <= 5
+                            ? 'LOW STOCK'
+                            : 'IN STOCK'
+                      }}
+
+                    </span>
+
+                  </td>
+
+                  <td>
+
+                    <input
+                      class="quantity-input"
+                      type="number"
+                      min="0"
+                      step="1"
+                      [(ngModel)]="stockInputs[item.id]"
+                      placeholder="Qty">
+
+                  </td>
+
+                  <td>
+
+                    <div class="actions">
+
+                      <button
+                        class="primary"
+                        [disabled]="busy"
+                        (click)="addStock(item)">
+                        Add Stock
+                      </button>
+
+                      <button
+                        class="secondary"
+                        [disabled]="busy"
+                        (click)="updateStock(item)">
+                        Set Stock
+                      </button>
+
+                    </div>
+
+                  </td>
+
+                </tr>
+
+              } @empty {
+
+                <tr>
+                  <td colspan="6">No inventory records.</td>
+                </tr>
+
+              }
+
+            </tbody>
+
+          </table>
+
+        </div>
+
+      </div>
+
+    }
+
+    @if (section === 'orders' && selectedRestaurant) {
+
+      <div class="section-heading">
+
+        <div>
+          <h2>Order Management</h2>
+          <p>View and process customer orders</p>
+        </div>
+
+        <select
+          class="status-filter"
+          [(ngModel)]="selectedOrderStatus">
+
+          @for (status of orderStatuses; track status) {
+
+            <option [value]="status">
+              {{ status }}
+            </option>
+
+          }
+
+        </select>
+
+      </div>
+
+      @for (order of filteredOrders; track order.orderId) {
+
+        <article class="panel order-card">
+
+          <div class="section-heading">
+
+            <div>
+              <h3>Order #{{ order.orderId }}</h3>
+              <p>{{ order.createdAt | date:'medium' }}</p>
+            </div>
+
+            <span
+              class="badge"
+              [class.available]="order.orderStatus === 'DELIVERED'"
+              [class.unavailable]="order.orderStatus === 'CANCELLED'">
+
+              {{ order.orderStatus }}
+
+            </span>
+
+          </div>
+
+          <div class="order-summary">
+
+            <span>Customer #{{ order.userId }}</span>
+
+            <strong>
+              {{ order.totalAmount | currency:'INR' }}
+            </strong>
+
+          </div>
+
+          <div class="actions">
+
+            <button
+              class="secondary"
+              (click)="toggleOrderDetails(order.orderId)">
+
+              {{
+                expandedOrderId === order.orderId
+                  ? 'Hide Details'
+                  : 'View Details'
+              }}
+
+            </button>
+
+            @if (nextStatus(order.orderStatus)) {
+
+              <button
+                class="primary"
+                [disabled]="busy"
+                (click)="updateOrder(order)">
+
+                {{ nextStatusLabel(order.orderStatus) }}
+
+              </button>
+
+            }
+
+          </div>
+
+          @if (order.orderStatus === 'PENDING' ||
+               order.orderStatus === 'CONFIRMING') {
+
+            <p class="muted">
+              Waiting for payment confirmation workflow.
+            </p>
+
+          }
+
+          @if (expandedOrderId === order.orderId) {
+
+            <div class="table-wrapper order-details">
+
+              <table>
+
+                <thead>
+                  <tr>
+                    <th>Food Item</th>
+                    <th>Quantity</th>
+                    <th>Price</th>
+                    <th>Subtotal</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+
+                  @for (item of order.items; track item.menuItemId) {
+
+                    <tr>
+                      <td>{{ item.itemName }}</td>
+                      <td>{{ item.quantity }}</td>
+                      <td>{{ item.price | currency:'INR' }}</td>
+                      <td>{{ item.subtotal | currency:'INR' }}</td>
+                    </tr>
+
+                  }
+
+                </tbody>
+
+              </table>
+
+            </div>
+
+          }
+
+        </article>
+
+      } @empty {
+
+        <div class="empty-state">
+          <h3>No orders found</h3>
+          <p>New customer orders will appear after refreshing.</p>
+        </div>
+
+      }
+
+    }
+
+    @if (section === 'sales' && selectedRestaurant) {
+
+      <div class="section-heading">
+
+        <div>
+          <h2>Sales Overview</h2>
+          <p>All-time completed order statistics</p>
+        </div>
+
+      </div>
+
+      <div class="stats-grid">
+
+        <div class="stat-card">
+          <span>Completed Order Value</span>
+          <h2>{{ revenue | currency:'INR' }}</h2>
+        </div>
+
+        <div class="stat-card">
+          <span>Completed Orders</span>
+          <h2>{{ completedOrders.length }}</h2>
+        </div>
+
+        <div class="stat-card">
+          <span>Average Order Value</span>
+          <h2>{{ averageOrderValue | currency:'INR' }}</h2>
+        </div>
+
+        <div class="stat-card">
+          <span>Cancelled Orders</span>
+          <h2>{{ cancelledOrders.length }}</h2>
+        </div>
+
+      </div>
+
+      <div class="panel">
+
+        <h3>Completed Sales</h3>
+
+        <div class="table-wrapper">
+
+          <table>
+
+            <thead>
+              <tr>
+                <th>Order ID</th>
+                <th>Customer ID</th>
+                <th>Order Date</th>
+                <th>Amount</th>
+              </tr>
+            </thead>
+
+            <tbody>
+
+              @for (order of completedOrders; track order.orderId) {
+
+                <tr>
+                  <td>#{{ order.orderId }}</td>
+                  <td>#{{ order.userId }}</td>
+                  <td>{{ order.createdAt | date:'medium' }}</td>
+                  <td>{{ order.totalAmount | currency:'INR' }}</td>
+                </tr>
+
+              } @empty {
+
+                <tr>
+                  <td colspan="4">No completed sales yet.</td>
+                </tr>
+
+              }
+
+            </tbody>
+
+          </table>
+
+        </div>
+
+      </div>
+
+    }
+
+    @if (section === 'profile') {
+
+      <div class="section-heading">
+
+        <div>
+          <h2>My Profile</h2>
+          <p>Manage your account information</p>
+        </div>
+
+      </div>
+
+      <div class="profile-grid">
+
+        <form
+          class="panel"
+          (ngSubmit)="updateProfile()">
+
+          <h3>Personal Information</h3>
+
+          <div class="field">
+
+            <label>Name</label>
+
+            <input
+              name="profileName"
+              [(ngModel)]="profileName"
+              maxlength="100"
+              required>
+
+          </div>
+
+          <div class="field">
+
+            <label>Email</label>
+
+            <input
+              [value]="user?.email || ''"
+              readonly>
+
+          </div>
+
+          <div class="field">
+
+            <label>Role</label>
+
+            <input
+              value="Restaurant Owner"
+              readonly>
+
+          </div>
+
+          <button
+            class="primary"
+            type="submit"
+            [disabled]="busy">
+            Save Changes
+          </button>
+
+        </form>
+
+        <form
+          class="panel"
+          (ngSubmit)="changePassword()">
+
+          <h3>Change Password</h3>
+
+          <div class="field">
+
+            <label>Current Password</label>
+
+            <input
+              type="password"
+              name="currentPassword"
+              autocomplete="current-password"
+              [(ngModel)]="currentPassword"
+              required>
+
+          </div>
+
+          <div class="field">
+
+            <label>New Password</label>
+
+            <input
+              type="password"
+              name="newPassword"
+              autocomplete="new-password"
+              [(ngModel)]="newPassword"
+              required>
+
+          </div>
+
+          <div class="field">
+
+            <label>Confirm Password</label>
+
+            <input
+              type="password"
+              name="confirmPassword"
+              autocomplete="new-password"
+              [(ngModel)]="confirmPassword"
+              required>
+
+          </div>
+
+          <button
+            class="primary"
+            type="submit"
+            [disabled]="busy">
+            Change Password
+          </button>
+
+        </form>
+
+      </div>
+
+    }
+
+  </main>
+
+</div>

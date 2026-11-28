@@ -1,0 +1,55 @@
+spring:
+  application:
+    name: user-service
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/quickbite_users
+    username: postgres
+    password: ${POSTGRES_PASSWORD}
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ${MAIL_USERNAME}
+    password: ${MAIL_APP_PASSWORD}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+
+jwt:
+  secret: ${JWT_SECRET}
+  expiration-ms: 9000000
+
+server:
+  port: 8081
+
+rate-limit:
+  login:
+    max-failed-attempts: 5
+    window-minutes: 10
+
+  ip:
+    max-failed-attempts: 7
+    window-minutes: 10
+
+internal:
+  api:
+    key: ${INTERNAL_API_KEY}
+
+# Frontend configuration
+quickbite:
+  frontend:
+    url: ${QUICKBITE_FRONTEND_URL:http://localhost:4200}

@@ -1,0 +1,10 @@
+package com.quickbite.user.exception;
+
+public class PasswordReuseException extends RuntimeException{
+
+	public PasswordReuseException(String message) {
+		super(message);
+	 
+	}
+
+}

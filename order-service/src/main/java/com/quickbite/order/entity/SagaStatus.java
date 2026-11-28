@@ -1,0 +1,14 @@
+package com.quickbite.order.entity;
+
+public enum SagaStatus {
+
+	
+	STARTED,
+	INVENTORY_RESERVED,
+	PAYMENT_PENDING,
+	PAYMENT_SUCCESS,
+	COMPLETED,
+	COMPENSATING,
+	COMPENSATED,
+	FAILED
+}

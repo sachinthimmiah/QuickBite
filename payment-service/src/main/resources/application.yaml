@@ -1,0 +1,48 @@
+
+server:
+  port: 8086
+
+spring:
+  application:
+    name: payment-service
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/quickbite_payments
+    username: postgres
+    password: ${POSTGRES_PASSWORD}
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+
+  # Kafka Producer Configuration
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+# Razorpay config
+razorpay:
+  key:
+    id: ${RAZORPAY_KEY_ID}
+    secret: ${RAZORPAY_KEY_SECRET}
+
+  # Razorpay webhook config
+  webhook:
+    secret: ${RAZORPAY_WEBHOOK_SECRET}
+
+# Internal service-to-service authentication
+quickbite:
+  internal:
+    api-key: ${INTERNAL_API_KEY}

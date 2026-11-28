@@ -1,0 +1,42 @@
+spring:
+  application:
+    name: restaurant-service
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/quickbite_restaurants
+    username: postgres
+    password: ${POSTGRES_PASSWORD}
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
+server:
+  port: 8082
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+# Supabase Storage configuration
+supabase:
+  url: ${SUPABASE_URL}
+  secret-key: ${SUPABASE_SECRET_KEY}
+  bucket: ${SUPABASE_BUCKET}
+
+# Gateway identity verification and internal User Service communication
+quickbite:
+  gateway:
+    identity-secret: ${GATEWAY_IDENTITY_SECRET}
+
+  user-service:
+    base-url: http://localhost:8081
+    internal-api-key: ${INTERNAL_API_KEY}

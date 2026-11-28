@@ -1,0 +1,51 @@
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+
+# Configuration and database backups
+/docker-config-review/
+/docker-config-review.zip
+*.backup
+*.bak
+*.dump
+*.sql.gz
+
+# Java and Maven
+target/
+bin/
+*.class
+*.jar
+*.war
+
+# Eclipse
+.project
+.classpath
+.settings/
+.metadata/
+.factorypath
+
+# Angular and Node.js
+node_modules/
+dist/
+.angular/
+coverage/
+npm-debug.log*
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Logs
+*.log
+logs/
+
+# Operating system
+.DS_Store
+Thumbs.db
+Desktop.ini/checkout.html

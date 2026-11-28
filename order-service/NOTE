@@ -1,0 +1,564 @@
+# QuickBite — Payment Integration, Kafka Reliability & DLT Implementation
+
+**Date:** 15 November 2026  
+**Project:** QuickBite — Food Delivery Microservices  
+**Technology:** Java 21, Spring Boot 4.0.9, PostgreSQL, Apache Kafka, Docker, Razorpay Test Mode
+
+**Final status: Implementation and end-to-end tests completed successfully.**
+
+---
+
+## 1. Objective
+
+Integrate Razorpay payments with Order Service using Kafka and ensure the system handles:
+
+- Successful payment verification
+- Automatic order confirmation
+- Reliable event publishing using Transactional Outbox
+- Duplicate Kafka payment events
+- Kafka downtime and recovery
+- Invalid Kafka messages
+- Dead Letter Topic (DLT) processing
+- Consumer recovery without getting stuck
+
+## 2. Microservices and Infrastructure
+
+| Component | Port / Configuration |
+|---|---|
+| API Gateway | 8080 |
+| User Service | 8081 |
+| Restaurant Service | 8082 |
+| Order Service | 8083 |
+| Notification Service | 8084 |
+| Inventory Service | 8085 |
+| Payment Service | 8086 |
+| PostgreSQL | 5432 |
+| Kafka | 9092 |
+| Redis | 6379 |
+
+**Kafka topics:**
+
+- `quickbite-payments` — payment success events
+- `quickbite-payments.DLT` — failed payment events
+- `quickbite-orders` — order lifecycle events
+
+**Order Service consumer group:** `quickbite-order-payment-group`
+
+## 3. Payment → Order Integration
+
+### End-to-end flow
+
+1. Customer creates an order in Order Service.
+2. Order is initially `PENDING`.
+3. Payment Service creates a Razorpay order.
+4. Customer completes the Razorpay test payment.
+5. Payment Service verifies the payment.
+6. Payment status becomes `SUCCESS`.
+7. A payment success event is saved in the PostgreSQL transactional outbox.
+8. `PaymentOutboxPublisher` publishes the event to `quickbite-payments`.
+9. Order Service's `PaymentEventConsumer` receives the event.
+10. `confirmOrderAfterPayment()` changes the order from `PENDING` to `CONFIRMED`.
+11. Order Service publishes `ORDER_CONFIRMED` to `quickbite-orders`.
+
+### Main classes
+
+| Class | Responsibility |
+|---|---|
+| `PaymentOutboxPublisher` | Publishes pending payment events |
+| `PaymentSucceededEvent` | Carries paymentId and orderId |
+| `PaymentEventConsumer` | Consumes payment success events |
+| `OrderService` | Confirms orders after payment |
+| `OrderEventProducer` | Publishes order events |
+| `KafkaConsumerConfig` | Kafka producer configuration, error handler and DLT |
+
+## 4. Transactional Outbox Pattern
+
+### Why we implemented it
+
+Without a transactional outbox, a payment might succeed in PostgreSQL while Kafka is unavailable.
+
+If the payment event cannot be published, Order Service may never receive the successful payment notification.
+
+### Our implementation
+
+Payment Service saves the successful payment and its corresponding outbox event transactionally.
+
+The outbox record initially has status:
+
+`PENDING`
+
+`PaymentOutboxPublisher` runs every **5 seconds** and attempts to publish pending events.
+
+After Kafka acknowledges successful publishing, the outbox status changes to:
+
+`PUBLISHED`
+
+### Benefit
+
+A temporary Kafka outage does not cause the payment event to be immediately lost. The event remains available in PostgreSQL for later publishing.
+
+## 5. Automatic Order Confirmation
+
+Order Service consumes the payment success event:
+
+```json
+{
+  "paymentId": 5,
+  "orderId": 28
+}
+```
+
+The consumer calls:
+
+`orderService.confirmOrderAfterPayment(event.orderId())`
+
+This method uses a conditional database update:
+
+`PENDING → CONFIRMED`
+
+After a successful transition, Order Service publishes an `ORDER_CONFIRMED` event.
+
+### Successful test
+
+| Field | Result |
+|---|---|
+| Payment ID | 5 |
+| Order ID | 28 |
+| Payment Amount | ₹200 |
+| Payment Status | SUCCESS |
+| Outbox Status | PUBLISHED |
+| Order Status | CONFIRMED |
+| Order Updated At | 2026-11-15 21:53:36.754753 |
+
+**Result: PASSED**
+
+## 6. Kafka Duplicate Event Handling — Idempotency
+
+### Problem
+
+Kafka may deliver the same payment event more than once.
+
+Without idempotency, duplicate events could cause repeated database updates or duplicate confirmation notifications.
+
+### Our implementation
+
+Order Service uses:
+
+`updateOrderStatusIfPending(orderId, PENDING, CONFIRMED)`
+
+Conceptually, the database executes:
+
+```sql
+UPDATE orders
+SET order_status = 'CONFIRMED'
+WHERE id = 28
+AND order_status = 'PENDING';
+```
+
+Only a pending order can transition to confirmed.
+
+If an order is already `CONFIRMED`, the method returns without publishing another confirmation event.
+
+### Test performed
+
+We manually published the same payment event again to Kafka:
+
+```text
+28:{"paymentId":5,"orderId":28}
+```
+
+### Verification
+
+| Check | Result |
+|---|---|
+| Kafka CURRENT-OFFSET | 4 |
+| Kafka LOG-END-OFFSET | 4 |
+| Kafka LAG | 0 |
+| Order Status | CONFIRMED |
+| Order Updated At | Unchanged |
+| `ORDER_CONFIRMED` event count for Order 28 | 1 |
+
+The original timestamp remained:
+
+`2026-11-15 21:53:36.754753`
+
+**Result: PASSED — Duplicate event did not cause another order confirmation.**
+
+## 7. Kafka Malformed Message Incident
+
+### Problem encountered
+
+During an earlier duplicate-event test, a Docker command was accidentally pasted into the Kafka console producer.
+
+The command was published as a Kafka message instead of JSON.
+
+Order Service's JSON deserializer could not deserialize it, causing repeated errors and consumer lag.
+
+### Recovery performed
+
+We stopped Order Service and reset the consumer offset past the malformed message.
+
+The consumer offset advanced from 2 to 3.
+
+After restarting the services, we verified:
+
+- CURRENT-OFFSET = 3
+- LOG-END-OFFSET = 3
+- LAG = 0
+
+The malformed record was skipped, not deleted.
+
+### Lesson
+
+A Kafka consumer needs explicit deserialization error handling so that one malformed record does not repeatedly block processing.
+
+This incident motivated the DLT implementation.
+
+## 8. Kafka Failure & Recovery Test
+
+### Objective
+
+Verify that successful payments are retained when Kafka is unavailable and automatically processed after Kafka restarts.
+
+### Test procedure
+
+**Step 1 — Stop Kafka**
+
+```powershell
+docker stop quickbite-kafka
+```
+
+Payment Service remained running.
+
+**Step 2 — Complete Razorpay test payment**
+
+| Field | Result |
+|---|---|
+| Payment ID | 6 |
+| Order ID | 25 |
+| Amount | ₹200 |
+| Payment Status | SUCCESS |
+| Payment Updated At | 2026-11-15 23:04:51.4073435 |
+
+**Step 3 — Verify database while Kafka was stopped**
+
+- Payment status: `SUCCESS`
+- Outbox status: `PENDING`
+- Order status: `PENDING`
+- Order `updated_at`: NULL
+
+**Step 4 — Restart Kafka**
+
+```powershell
+docker start quickbite-kafka
+```
+
+Payment Service and Order Service were not manually restarted.
+
+**Step 5 — Verify automatic recovery**
+
+| Field | Result |
+|---|---|
+| Outbox Event Type | PAYMENT_SUCCESS |
+| Outbox Created At | 2026-11-15 23:04:51.473602 |
+| Outbox Published At | 2026-11-15 23:07:20.705513 |
+| Outbox Final Status | PUBLISHED |
+| Order ID | 25 |
+| Order Final Status | CONFIRMED |
+| Order Updated At | 2026-11-15 23:08:06.715562 |
+
+### Result
+
+**PASSED**
+
+The outbox preserved the payment event during Kafka downtime. After Kafka restarted, the publisher sent the event and Order Service confirmed the order.
+
+## 9. Kafka Error Handling and Dead Letter Topic
+
+### Problem
+
+Direct JSON deserialization could repeatedly fail when Kafka contained malformed messages.
+
+### Solution implemented
+
+We updated Order Service to use:
+
+1. `ErrorHandlingDeserializer`
+2. `JacksonJsonDeserializer`
+3. `DefaultErrorHandler`
+4. `DeadLetterPublishingRecoverer`
+5. `FixedBackOff`
+6. `DelegatingByTypeSerializer`
+7. `quickbite-payments.DLT`
+
+### Updated consumer configuration
+
+```yaml
+consumer:
+  group-id: quickbite-order-payment-group
+  auto-offset-reset: earliest
+
+  key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+
+  value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+
+  properties:
+    spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
+    spring.json.value.default.type: com.quickbite.order.entity.PaymentSucceededEvent
+    spring.json.trusted.packages: com.quickbite.order.entity
+    spring.json.use.type.headers: false
+```
+
+### Error handler
+
+Our existing `KafkaConsumerConfig.java` was updated to configure:
+
+```java
+FixedBackOff backOff = new FixedBackOff(1000L, 2L);
+
+return new DefaultErrorHandler(recoverer, backOff);
+```
+
+This configures two retries with a one-second backoff for retryable processing failures.
+
+The recoverer routes failed payment records to:
+
+`quickbite-payments.DLT`
+
+### DLT topic configuration
+
+```java
+@Bean
+public NewTopic paymentDeadLetterTopic() {
+
+    return TopicBuilder.name("quickbite-payments.DLT")
+            .partitions(1)
+            .replicas(1)
+            .build();
+}
+```
+
+### Producer serialization
+
+We configured `DelegatingByTypeSerializer` to handle two kinds of values:
+
+| Type | Serializer |
+|---|---|
+| `byte[]` | `ByteArraySerializer` |
+| Java event objects | `JacksonJsonSerializer` |
+
+This allows the DLT publisher to preserve raw malformed messages while normal order events continue using JSON.
+
+### KafkaTemplate compatibility fix
+
+Our existing `OrderEventProducer` requires:
+
+`KafkaTemplate<String, OrderEvent>`
+
+The DLT publisher requires:
+
+`KafkaTemplate<String, Object>`
+
+We configured separate templates backed by the shared producer factory.
+
+The DLT template is injected into the error handler using:
+
+`@Qualifier("dltKafkaTemplate")`
+
+This preserved the existing `OrderEventProducer` without changing its code.
+
+## 10. Invalid Kafka Message DLT Test
+
+### Test procedure
+
+Opened Kafka console producer:
+
+```powershell
+docker exec -it quickbite-kafka /opt/kafka/bin/kafka-console-producer.sh --bootstrap-server localhost:9092 --topic quickbite-payments
+```
+
+Published deliberately invalid JSON:
+
+```text
+INVALID_PAYMENT_TEST
+```
+
+Then read the DLT:
+
+```powershell
+docker exec quickbite-kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic quickbite-payments.DLT --from-beginning --timeout-ms 5000
+```
+
+### Actual output
+
+```text
+INVALID_PAYMENT_TEST
+```
+
+This confirmed that the original malformed message reached the DLT.
+
+### Consumer recovery verification
+
+```text
+GROUP: quickbite-order-payment-group
+TOPIC: quickbite-payments
+PARTITION: 0
+CURRENT-OFFSET: 6
+LOG-END-OFFSET: 6
+LAG: 0
+```
+
+**Result: PASSED**
+
+The consumer successfully advanced past the malformed message instead of remaining blocked.
+
+## 11. Normal Payment Regression Test After DLT Implementation
+
+### Objective
+
+Verify that adding error handling and custom Kafka serializers did not break the existing successful payment flow.
+
+### Step 1 — Create new order
+
+**API:**
+
+`POST http://localhost:8083/api/orders`
+
+**Request:**
+
+```json
+{
+  "userId": 8,
+  "restaurantId": 1,
+  "items": [
+    {
+      "menuItemId": 5,
+      "quantity": 1
+    }
+  ]
+}
+```
+
+**Response:**
+
+| Field | Value |
+|---|---|
+| Order ID | 31 |
+| Item | Chicken Biryani |
+| Menu Item ID | 5 |
+| Quantity | 1 |
+| Amount | ₹200 |
+| Status | PENDING |
+
+### Step 2 — Create Razorpay payment
+
+| Field | Value |
+|---|---|
+| Payment ID | 7 |
+| Order ID | 31 |
+| Razorpay Order ID | order_U0Y2srcVlSpwrD |
+| Initial Status | CREATED |
+
+### Step 3 — Complete and verify payment
+
+| Field | Result |
+|---|---|
+| Payment ID | 7 |
+| Payment Status | SUCCESS |
+| Razorpay Payment ID | pay_U0Y3rCMHWY6UVe |
+| Updated At | 2026-11-15 23:53:02.6873994 |
+
+### Step 4 — Verify Order Service
+
+Executed:
+
+```sql
+SELECT id, order_status, updated_at
+FROM orders
+WHERE id = 31;
+```
+
+**Actual result:** `CONFIRMED`
+
+### Result
+
+**PASSED — Normal payment processing continues working after the DLT implementation.**
+
+## 12. Final Test Summary
+
+| No. | Test | Status |
+|---|---|---|
+| 1 | Razorpay payment creation | PASSED |
+| 2 | Razorpay payment verification | PASSED |
+| 3 | Payment SUCCESS persistence | PASSED |
+| 4 | Transactional outbox event publishing | PASSED |
+| 5 | Kafka payment event consumption | PASSED |
+| 6 | Automatic order confirmation | PASSED |
+| 7 | Duplicate payment event idempotency | PASSED |
+| 8 | Duplicate order confirmation prevention | PASSED |
+| 9 | Kafka downtime payment processing | PASSED |
+| 10 | Outbox recovery after Kafka restart | PASSED |
+| 11 | ErrorHandlingDeserializer integration | PASSED |
+| 12 | Malformed message routing to DLT | PASSED |
+| 13 | Kafka consumer recovery with zero lag | PASSED |
+| 14 | Normal payment regression test after DLT | PASSED |
+
+## 13. Important Technical Concepts Learned
+
+**Transactional Outbox Pattern:** Stores an event in the database transaction so it can be published reliably later.
+
+**Idempotency:** Reprocessing an event does not repeat an already completed state transition.
+
+**Kafka Consumer Group:** Tracks message consumption through committed offsets.
+
+**Consumer Lag:** Difference between the log-end offset and the consumer's committed offset.
+
+**ErrorHandlingDeserializer:** Makes deserialization failures available to Spring Kafka's error-handling infrastructure.
+
+**DefaultErrorHandler:** Controls failed-record handling and retries.
+
+**DeadLetterPublishingRecoverer:** Publishes failed records to a designated DLT.
+
+**Dead Letter Topic:** Preserves failed Kafka messages for later investigation.
+
+**DelegatingByTypeSerializer:** Chooses an appropriate serializer based on the message value's Java type.
+
+**Regression Testing:** Confirms that existing functionality still works after introducing new changes.
+
+## 14. Remaining Work and Limitations
+
+The tested Payment → Order flow is functioning correctly, including the demonstrated failure scenarios.
+
+Additional production-hardening work can include:
+
+- Monitoring and alerting for DLT messages
+- DLT investigation and controlled replay
+- Handling repeated publisher crashes and duplicate outbox deliveries
+- Further concurrent-consumer and failure-injection tests
+- Payment refunds and failure workflows
+- Inventory reservation integration with order and payment lifecycles
+
+The tests establish that the demonstrated scenarios passed; they do not establish that every possible production failure is handled.
+
+## 15. Next QuickBite Development Task
+
+**Inventory Service → Order Service Integration**
+
+Reuse the Inventory Service already implemented on port 8085.
+
+Existing inventory capabilities include:
+
+- Create and update inventory
+- Add stock
+- Reserve stock
+- Confirm reservations
+- Release reservations
+- Atomic stock updates
+- Duplicate reservation prevention
+- Insufficient-stock validation
+
+The next development goal is to connect these existing operations to the order and payment lifecycle, ensuring stock quantities remain consistent.
+
+**Final checkpoint — 15 November 2026**
+
+Payment Service, Transactional Outbox, Kafka payment consumption, automatic order confirmation, duplicate-event idempotency, Kafka outage recovery, DLT handling, consumer recovery, and post-change regression testing have all passed their respective end-to-end tests.

@@ -1,0 +1,315 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+
+  security:
+    jwt:
+      secret: ${JWT_SECRET}
+
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+  cloud:
+    gateway:
+      server:
+        webflux:
+
+          # CORS Configuration
+          globalcors:
+            cors-configurations:
+              '[/**]':
+                allowedOrigins:
+                  - "http://localhost:4200"
+                allowedMethods:
+                  - GET
+                  - POST
+                  - PUT
+                  - DELETE
+                  - PATCH
+                  - OPTIONS
+                allowedHeaders:
+                  - "*"
+                allowCredentials: true
+                maxAge: 3600
+
+          # API Gateway Routes
+          routes:
+
+            # 1. User Login
+            - id: user-login-rate-limit
+              uri: http://localhost:8081
+              predicates:
+                - Path=/api/users/login
+                - Method=POST
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@ipKeyResolver}"
+                    redis-rate-limiter.replenishRate: 2
+                    redis-rate-limiter.burstCapacity: 5
+                - name: CircuitBreaker
+                  args:
+                    name: userServiceCircuitBreaker
+                    fallbackUri: forward:/fallback/user
+
+            # 2. User Registration
+            - id: user-registration-rate-limit
+              uri: http://localhost:8081
+              predicates:
+                - Path=/api/users/register
+                - Method=POST
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@ipKeyResolver}"
+                    redis-rate-limiter.replenishRate: 1
+                    redis-rate-limiter.burstCapacity: 3
+                - name: CircuitBreaker
+                  args:
+                    name: userServiceCircuitBreaker
+                    fallbackUri: forward:/fallback/user
+
+            # User Forgot Password
+            - id: user-forgot-password-rate-limit
+              uri: http://localhost:8081
+              predicates:
+                - Path=/api/users/forgot-pass
+                - Method=POST
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@ipKeyResolver}"
+                    redis-rate-limiter.replenishRate: 1
+                    redis-rate-limiter.burstCapacity: 2
+                - name: CircuitBreaker
+                  args:
+                    name: forgotPasswordCircuitBreaker
+                    fallbackUri: forward:/fallback/user
+
+            # 3. Other User APIs
+            - id: user-api-rate-limit
+              uri: http://localhost:8081
+              predicates:
+                - Path=/api/users/**
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@ipKeyResolver}"
+                    redis-rate-limiter.replenishRate: 5
+                    redis-rate-limiter.burstCapacity: 10
+                - name: CircuitBreaker
+                  args:
+                    name: userServiceCircuitBreaker
+                    fallbackUri: forward:/fallback/user
+
+            # 4. Restaurant and Menu APIs
+            - id: restaurant-api-rate-limit
+              uri: http://localhost:8082
+              predicates:
+                - Path=/api/restaurants/**,/api/menu-items/**
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@ipKeyResolver}"
+                    redis-rate-limiter.replenishRate: 10
+                    redis-rate-limiter.burstCapacity: 20
+                - name: CircuitBreaker
+                  args:
+                    name: restaurantServiceCircuitBreaker
+                    fallbackUri: forward:/fallback/restaurant
+
+            # 5. Order APIs
+            - id: order-api-rate-limit
+              uri: http://localhost:8083
+              predicates:
+                - Path=/api/orders/**
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@ipKeyResolver}"
+                    redis-rate-limiter.replenishRate: 5
+                    redis-rate-limiter.burstCapacity: 10
+                - name: CircuitBreaker
+                  args:
+                    name: orderServiceCircuitBreaker
+                    fallbackUri: forward:/fallback/order
+
+            # 6. Notification and DLT APIs
+            - id: notification-api-rate-limit
+              uri: http://localhost:8084
+              predicates:
+                - Path=/api/dlt/**
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@ipKeyResolver}"
+                    redis-rate-limiter.replenishRate: 5
+                    redis-rate-limiter.burstCapacity: 10
+                - name: CircuitBreaker
+                  args:
+                    name: notificationServiceCircuitBreaker
+                    fallbackUri: forward:/fallback/notification
+
+            # 7. Inventory APIs
+            - id: inventory-api-rate-limit
+              uri: http://localhost:8085
+              predicates:
+                - Path=/api/inventory/**
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@ipKeyResolver}"
+                    redis-rate-limiter.replenishRate: 5
+                    redis-rate-limiter.burstCapacity: 10
+                - name: CircuitBreaker
+                  args:
+                    name: inventoryServiceCircuitBreaker
+                    fallbackUri: forward:/fallback/inventory
+
+            # 8. Payment APIs
+            - id: payment-api-rate-limit
+              uri: http://localhost:8086
+              predicates:
+                - Path=/api/payments,/api/payments/**
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@ipKeyResolver}"
+                    redis-rate-limiter.replenishRate: 5
+                    redis-rate-limiter.burstCapacity: 10
+                - name: CircuitBreaker
+                  args:
+                    name: paymentServiceCircuitBreaker
+                    fallbackUri: forward:/fallback/payments
+
+
+# Gateway-to-Restaurant identity assertion signing
+quickbite:
+  gateway:
+    identity-secret: ${GATEWAY_IDENTITY_SECRET}
+
+  user-service:
+    base-url: http://localhost:8081
+
+  internal-api-key: ${INTERNAL_API_KEY}
+
+
+# Resilience4j Circuit Breaker Config
+resilience4j:
+  circuitbreaker:
+    instances:
+
+      userServiceCircuitBreaker:
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: 10             #check latest 10 calls
+        minimumNumberOfCalls: 5           # need min 5 req to calculate failure rate
+        failureRateThreshold: 50          # failure rate 50%
+        waitDurationInOpenState: 10s      #stay open for 10 seconds after one of service failure then move to half state
+        permittedNumberOfCallsInHalfOpenState: 3    #allow 3 req to check service is working close the circuit if it failes open circuit again
+        automaticTransitionFromOpenToHalfOpenEnabled: true   #move to halfopen
+
+      forgotPasswordCircuitBreaker:
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+        permittedNumberOfCallsInHalfOpenState: 3
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+
+      restaurantServiceCircuitBreaker:
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+        permittedNumberOfCallsInHalfOpenState: 3
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+
+      orderServiceCircuitBreaker:
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+        permittedNumberOfCallsInHalfOpenState: 3
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+
+      notificationServiceCircuitBreaker:
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+        permittedNumberOfCallsInHalfOpenState: 3
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+
+      inventoryServiceCircuitBreaker:
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+        permittedNumberOfCallsInHalfOpenState: 3
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+
+      paymentServiceCircuitBreaker:
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+        permittedNumberOfCallsInHalfOpenState: 3
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+
+  # TimeLimiter Configuration
+  timelimiter:
+    configs:
+      default:
+        timeoutDuration: 5s
+        cancelRunningFuture: true
+    instances:
+      userServiceCircuitBreaker:
+        timeoutDuration: 5s
+
+      forgotPasswordCircuitBreaker:
+        timeoutDuration: 30s
+        cancelRunningFuture: true
+
+      restaurantServiceCircuitBreaker:
+        timeoutDuration: 5s
+
+      orderServiceCircuitBreaker:
+        timeoutDuration: 5s
+
+      notificationServiceCircuitBreaker:
+        timeoutDuration: 5s
+
+      inventoryServiceCircuitBreaker:
+        timeoutDuration: 5s
+
+      paymentServiceCircuitBreaker:
+        timeoutDuration: 5s
+
+
+# Spring Boot Actuator Config
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+
+
+# Circuit Breaker Logging Config
+logging:
+  level:
+    io.github.resilience4j.circuitbreaker: DEBUG
+    org.springframework.cloud.circuitbreaker: DEBUG

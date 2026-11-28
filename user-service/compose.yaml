@@ -1,0 +1,13 @@
+
+services:
+  user-service:
+    image: quickbite-user-service:1.0
+    container_name: quickbite-user-service
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://host.docker.internal:5432/quickbite_users
+      SPRING_DATA_REDIS_HOST: host.docker.internal
+      MAIL_USERNAME: ${MAIL_USERNAME}
+      MAIL_APP_PASSWORD: ${MAIL_APP_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}

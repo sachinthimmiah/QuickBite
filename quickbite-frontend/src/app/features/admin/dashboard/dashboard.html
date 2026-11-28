@@ -1,0 +1,2025 @@
+<div class="admin-layout">
+
+  <aside class="sidebar">
+
+    <div class="brand">
+      <h1>QuickBite</h1>
+      <span>ADMIN PANEL</span>
+    </div>
+
+    <div class="navigation">
+
+      @for (item of navigation; track item.key) {
+
+        <button
+          type="button"
+          class="nav-button"
+          [class.active]="section === item.key"
+          [disabled]="loading"
+          (click)="navigate(item.key)">
+
+          <span class="nav-icon">{{ item.icon }}</span>
+          <span>{{ item.label }}</span>
+
+          @if (item.key === 'notifications' && pendingDltCount > 0) {
+            <span class="nav-count">{{ pendingDltCount }}</span>
+          }
+
+        </button>
+
+      }
+
+    </div>
+
+    <div class="sidebar-footer">
+
+      <div class="admin-account">
+
+        <div class="avatar">
+          {{ user?.name?.charAt(0)?.toUpperCase() || 'A' }}
+        </div>
+
+        <div>
+          <strong>{{ user?.name }}</strong>
+          <small>Administrator</small>
+        </div>
+
+      </div>
+
+      <button
+        class="logout-button"
+        [disabled]="loading"
+        (click)="logout()">
+        Logout
+      </button>
+
+    </div>
+
+  </aside>
+
+  <main class="main-content">
+
+    <header class="topbar">
+
+      <div>
+        <h1>{{ sectionTitle }}</h1>
+        <p>QuickBite administration and management</p>
+      </div>
+
+      <button
+        class="secondary-button"
+        [disabled]="loading"
+        (click)="refreshCurrentSection()">
+
+        {{ loading ? 'Loading...' : '↻ Refresh' }}
+
+      </button>
+
+    </header>
+
+    @if (loading) {
+      <div class="loading-bar"></div>
+    }
+
+    @if (error) {
+      <div class="alert error-alert">
+        <span>{{ error }}</span>
+        <button (click)="error = ''">×</button>
+      </div>
+    }
+
+    @if (message) {
+      <div class="alert success-alert">
+        <span>{{ message }}</span>
+        <button (click)="message = ''">×</button>
+      </div>
+    }
+
+    @if (!dataReady && section !== 'profile') {
+
+      <div class="panel empty-state">
+
+        @if (loading) {
+          <h3>Loading dashboard data...</h3>
+        } @else {
+          <h3>Dashboard data unavailable</h3>
+          <p>Refresh to retrieve the latest information.</p>
+
+          <button
+            class="primary-button"
+            (click)="refreshAll()">
+            Retry
+          </button>
+        }
+
+      </div>
+
+    } @else {
+
+      @switch (section) {
+
+        @case ('overview') {
+
+          <div class="welcome-banner">
+            <div>
+              <h2>Welcome, {{ user?.name }}</h2>
+              <p>Monitor and manage your QuickBite platform.</p>
+            </div>
+            <span class="admin-label">Administrator</span>
+          </div>
+
+          <div class="stats-grid">
+
+            <div class="stat-card">
+              <span class="stat-label">Total Users</span>
+              <h2>{{ users.length }}</h2>
+              <p>{{ customerCount }} customers</p>
+            </div>
+
+            <div class="stat-card">
+              <span class="stat-label">Restaurants</span>
+              <h2>{{ restaurants.length }}</h2>
+              <p>{{ openRestaurantCount }} open</p>
+            </div>
+
+            <div class="stat-card">
+              <span class="stat-label">Total Orders</span>
+              <h2>{{ orders.length }}</h2>
+              <p>{{ activeOrderCount }} active orders</p>
+            </div>
+
+            <div class="stat-card">
+              <span class="stat-label">Successful Payments</span>
+              <h2>{{ successfulPaymentAmount | currency:'INR' }}</h2>
+              <p>{{ successfulPaymentCount }} transactions</p>
+            </div>
+
+            <div class="stat-card">
+              <span class="stat-label">Completed Orders</span>
+              <h2>{{ deliveredOrders.length }}</h2>
+              <p>{{ completedOrderValue | currency:'INR' }} order value</p>
+            </div>
+
+            <div class="stat-card">
+              <span class="stat-label">Processed Refunds</span>
+              <h2>{{ totalRefundAmount | currency:'INR' }}</h2>
+              <p>{{ refunds.length }} refund records</p>
+            </div>
+
+            <div class="stat-card">
+              <span class="stat-label">Restaurant Owners</span>
+              <h2>{{ ownerCount }}</h2>
+              <p>{{ adminCount }} administrators</p>
+            </div>
+
+            <div class="stat-card">
+              <span class="stat-label">Pending DLT Events</span>
+              <h2 class="warning-text">{{ pendingDltCount }}</h2>
+              <p>{{ stuckEvents.length }} stuck events</p>
+            </div>
+
+          </div>
+
+          <div class="panel">
+
+            <div class="panel-header">
+              <h2>Recent Orders</h2>
+              <button
+                class="text-button"
+                (click)="navigate('orders')">
+                View all orders
+              </button>
+            </div>
+
+            <div class="table-wrapper">
+
+              <table>
+
+                <thead>
+                  <tr>
+                    <th>Order ID</th>
+                    <th>Customer</th>
+                    <th>Restaurant</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+
+                  @for (order of orders.slice(0, 5); track order.orderId) {
+
+                    <tr>
+                      <td>#{{ order.orderId }}</td>
+                      <td>{{ userName(order.userId) }}</td>
+                      <td>{{ restaurantName(order.restaurantId) }}</td>
+                      <td>{{ order.totalAmount | currency:'INR' }}</td>
+                      <td>
+                        <span
+                          class="status"
+                          [ngClass]="statusClass(order.orderStatus)">
+                          {{ statusLabel(order.orderStatus) }}
+                        </span>
+                      </td>
+                    </tr>
+
+                  } @empty {
+
+                    <tr>
+                      <td colspan="5" class="empty-state">
+                        No orders found.
+                      </td>
+                    </tr>
+
+                  }
+
+                </tbody>
+
+              </table>
+
+            </div>
+
+          </div>
+
+          <div class="panel">
+
+            <div class="panel-header">
+              <h2>System Attention</h2>
+            </div>
+
+            <div class="attention-row">
+              <span>Pending notification events</span>
+              <strong>{{ pendingDltCount }}</strong>
+            </div>
+
+            <div class="attention-row">
+              <span>Stuck notification replays</span>
+              <strong>{{ stuckEvents.length }}</strong>
+            </div>
+
+            <div class="attention-row">
+              <span>Pending orders</span>
+              <strong>{{ pendingOrderCount }}</strong>
+            </div>
+
+            <button
+              class="secondary-button"
+              (click)="navigate('notifications')">
+              Manage notifications
+            </button>
+
+          </div>
+
+        }
+
+        @case ('users') {
+
+          <div class="stats-grid">
+
+            <div class="stat-card">
+              <span class="stat-label">Total Users</span>
+              <h2>{{ users.length }}</h2>
+            </div>
+
+            <div class="stat-card">
+              <span class="stat-label">Customers</span>
+              <h2>{{ customerCount }}</h2>
+            </div>
+
+            <div class="stat-card">
+              <span class="stat-label">Restaurant Owners</span>
+              <h2>{{ ownerCount }}</h2>
+            </div>
+
+            <div class="stat-card">
+              <span class="stat-label">Administrators</span>
+              <h2>{{ adminCount }}</h2>
+            </div>
+
+          </div>
+
+          <div class="panel">
+
+            <div class="panel-header">
+              <h2>User Management</h2>
+              <span>{{ filteredUsers.length }} users</span>
+            </div>
+
+            <div class="filters">
+
+              <input
+                type="search"
+                placeholder="Search ID, name or email..."
+                [(ngModel)]="userSearch">
+
+              <select [(ngModel)]="roleFilter">
+                <option value="ALL">All roles</option>
+
+                @for (role of roles; track role) {
+                  <option [value]="role">
+                    {{ roleLabel(role) }}
+                  </option>
+                }
+
+              </select>
+
+            </div>
+
+            <div class="table-wrapper">
+
+              <table>
+
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Current Role</th>
+                    <th>Change Role</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+
+                  @for (item of filteredUsers; track item.id) {
+
+                    <tr>
+
+                      <td>#{{ item.id }}</td>
+
+                      <td>
+                        <strong>{{ item.name }}</strong>
+
+                        @if (item.id === user?.id) {
+                          <small class="muted"> (You)</small>
+                        }
+                      </td>
+
+                      <td>{{ item.email }}</td>
+
+                      <td>
+                        <span class="status status-blue">
+                          {{ roleLabel(item.role) }}
+                        </span>
+                      </td>
+
+                      <td>
+
+                        <select
+                          [(ngModel)]="selectedRoles[item.id]"
+                          [disabled]="loading || item.id === user?.id">
+
+                          @for (role of roles; track role) {
+                            <option [value]="role">
+                              {{ roleLabel(role) }}
+                            </option>
+                          }
+
+                        </select>
+
+                      </td>
+
+                      <td>
+
+                        <button
+                          class="primary-button small-button"
+                          [disabled]="loading ||
+                            item.id === user?.id ||
+                            selectedRoles[item.id] === item.role"
+                          (click)="updateUserRole(item)">
+                          Save
+                        </button>
+
+                      </td>
+
+                    </tr>
+
+                  } @empty {
+
+                    <tr>
+                      <td colspan="6" class="empty-state">
+                        No matching users.
+                      </td>
+                    </tr>
+
+                  }
+
+                </tbody>
+
+              </table>
+
+            </div>
+
+          </div>
+
+        }
+
+        @case ('restaurants') {
+
+          @if (editingRestaurantId !== null) {
+
+            <div class="panel">
+
+              <div class="panel-header">
+                <h2>Edit Restaurant #{{ editingRestaurantId }}</h2>
+              </div>
+
+              <form
+                class="form-grid"
+                (ngSubmit)="saveRestaurant()">
+
+                <div class="form-group">
+                  <label>Restaurant Name</label>
+                  <input
+                    name="restaurantName"
+                    [(ngModel)]="restaurantForm.name"
+                    maxlength="100"
+                    required>
+                </div>
+
+                <div class="form-group">
+                  <label>Address</label>
+                  <input
+                    name="restaurantAddress"
+                    [(ngModel)]="restaurantForm.address"
+                    required>
+                </div>
+
+                <div class="form-group">
+                  <label>Category</label>
+                  <input
+                    name="restaurantCategory"
+                    [(ngModel)]="restaurantForm.category">
+                </div>
+
+                <div class="form-group">
+                  <label>Food Type</label>
+                  <select
+                    name="restaurantFoodType"
+                    [(ngModel)]="restaurantForm.foodType">
+
+                    <option [ngValue]="null">Not specified</option>
+                    <option value="VEG">Vegetarian</option>
+                    <option value="NONVEG">Non Vegetarian</option>
+
+                  </select>
+                </div>
+
+                <div class="form-group full-width">
+                  <label>Description</label>
+                  <textarea
+                    name="restaurantDescription"
+                    rows="3"
+                    [(ngModel)]="restaurantForm.discription">
+                  </textarea>
+                </div>
+
+                <label class="checkbox-label full-width">
+                  <input
+                    type="checkbox"
+                    name="restaurantAvailable"
+                    [(ngModel)]="restaurantForm.available">
+                  Restaurant is open
+                </label>
+
+                <div class="form-actions full-width">
+
+                  <button
+                    type="submit"
+                    class="primary-button"
+                    [disabled]="loading">
+                    Save Restaurant
+                  </button>
+
+                  <button
+                    type="button"
+                    class="secondary-button"
+                    [disabled]="loading"
+                    (click)="cancelRestaurantEdit()">
+                    Cancel
+                  </button>
+
+                </div>
+
+              </form>
+
+            </div>
+
+          }
+
+          <div class="panel">
+
+            <div class="panel-header">
+              <h2>Restaurant Management</h2>
+              <span>{{ filteredRestaurants.length }} restaurants</span>
+            </div>
+
+            <div class="filters">
+
+              <input
+                type="search"
+                placeholder="Search restaurant or owner..."
+                [(ngModel)]="restaurantSearch">
+
+              <select [(ngModel)]="restaurantFilter">
+                <option value="ALL">All restaurants</option>
+                <option value="OPEN">Open</option>
+                <option value="CLOSED">Closed</option>
+              </select>
+
+            </div>
+
+            <div class="table-wrapper">
+
+              <table>
+
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Restaurant</th>
+                    <th>Owner</th>
+                    <th>Category</th>
+                    <th>Food Type</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+
+                  @for (restaurant of filteredRestaurants; track restaurant.id) {
+
+                    <tr>
+
+                      <td>#{{ restaurant.id }}</td>
+
+                      <td>
+                        <strong>{{ restaurant.name }}</strong>
+                        <small class="cell-description">
+                          {{ restaurant.address }}
+                        </small>
+                      </td>
+
+                      <td>{{ userName(restaurant.ownerId) }}</td>
+                      <td>{{ restaurant.category || '—' }}</td>
+                      <td>{{ restaurant.foodType || '—' }}</td>
+
+                      <td>
+                        <span
+                          class="status"
+                          [ngClass]="restaurant.available
+                            ? 'status-green'
+                            : 'status-red'">
+                          {{ restaurant.available ? 'OPEN' : 'CLOSED' }}
+                        </span>
+                      </td>
+
+                      <td>
+
+                        <div class="actions">
+
+                          <button
+                            class="secondary-button small-button"
+                            [disabled]="loading"
+                            (click)="editRestaurant(restaurant)">
+                            Edit
+                          </button>
+
+                          <button
+                            class="small-button"
+                            [ngClass]="restaurant.available
+                              ? 'danger-button'
+                              : 'primary-button'"
+                            [disabled]="loading"
+                            (click)="toggleRestaurant(restaurant)">
+                            {{ restaurant.available ? 'Close' : 'Open' }}
+                          </button>
+
+                        </div>
+
+                      </td>
+
+                    </tr>
+
+                  } @empty {
+
+                    <tr>
+                      <td colspan="7" class="empty-state">
+                        No restaurants found.
+                      </td>
+                    </tr>
+
+                  }
+
+                </tbody>
+
+              </table>
+
+            </div>
+
+          </div>
+
+        }
+
+        @case ('menu') {
+
+          <div class="panel">
+
+            <div class="panel-header">
+              <h2>Select Restaurant</h2>
+            </div>
+
+            <select
+              class="restaurant-select"
+              [(ngModel)]="selectedRestaurantId"
+              [disabled]="loading"
+              (ngModelChange)="changeRestaurant()">
+
+              <option [ngValue]="null">Select restaurant</option>
+
+              @for (restaurant of restaurants; track restaurant.id) {
+
+                <option [ngValue]="restaurant.id">
+                  #{{ restaurant.id }} - {{ restaurant.name }}
+                </option>
+
+              }
+
+            </select>
+
+          </div>
+
+          @if (showMenuForm) {
+
+            <div class="panel">
+
+              <div class="panel-header">
+
+                <h2>
+                  {{ editingMenuId === null
+                    ? 'Create Menu Item'
+                    : 'Edit Menu Item' }}
+                </h2>
+
+              </div>
+
+              <form
+                class="form-grid"
+                (ngSubmit)="saveMenuItem()">
+
+                <div class="form-group">
+                  <label>Item Name</label>
+                  <input
+                    name="menuName"
+                    [(ngModel)]="menuForm.name"
+                    required>
+                </div>
+
+                <div class="form-group">
+                  <label>Price (₹)</label>
+                  <input
+                    type="number"
+                    name="menuPrice"
+                    min="0.01"
+                    step="0.01"
+                    [(ngModel)]="menuForm.price"
+                    required>
+                </div>
+
+                <div class="form-group">
+                  <label>Food Type</label>
+                  <select
+                    name="menuFoodType"
+                    [(ngModel)]="menuForm.foodType">
+
+                    <option [ngValue]="null">Not specified</option>
+                    <option value="VEG">Vegetarian</option>
+                    <option value="NONVEG">Non Vegetarian</option>
+
+                  </select>
+                </div>
+
+                <label class="checkbox-label">
+                  <input
+                    type="checkbox"
+                    name="menuAvailable"
+                    [(ngModel)]="menuForm.available">
+                  Available
+                </label>
+
+                <div class="form-actions full-width">
+
+                  <button
+                    class="primary-button"
+                    type="submit"
+                    [disabled]="loading">
+                    Save Item
+                  </button>
+
+                  <button
+                    class="secondary-button"
+                    type="button"
+                    [disabled]="loading"
+                    (click)="cancelMenuEdit()">
+                    Cancel
+                  </button>
+
+                </div>
+
+              </form>
+
+            </div>
+
+          }
+
+          <div class="panel">
+
+            <div class="panel-header">
+
+              <h2>Menu Management</h2>
+
+              <button
+                class="primary-button"
+                [disabled]="loading || selectedRestaurantId === null"
+                (click)="startMenuCreate()">
+                + Add Item
+              </button>
+
+            </div>
+
+            <div class="filters">
+
+              <input
+                type="search"
+                placeholder="Search menu items..."
+                [(ngModel)]="menuSearch">
+
+              <select [(ngModel)]="menuFilter">
+                <option value="ALL">All items</option>
+                <option value="AVAILABLE">Available</option>
+                <option value="UNAVAILABLE">Unavailable</option>
+              </select>
+
+            </div>
+
+            <div class="table-wrapper">
+
+              <table>
+
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Image</th>
+                    <th>Item Name</th>
+                    <th>Price</th>
+                    <th>Food Type</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+
+                  @for (item of filteredMenuItems; track item.id) {
+
+                    <tr>
+
+                      <td>#{{ item.id }}</td>
+
+                      <td>
+
+                        @if (item.imageUrl) {
+
+                          <img
+                            class="menu-image"
+                            [src]="item.imageUrl"
+                            [alt]="item.name"
+                            loading="lazy">
+
+                        } @else {
+
+                          <div class="image-placeholder">No image</div>
+
+                        }
+
+                      </td>
+
+                      <td><strong>{{ item.name }}</strong></td>
+
+                      <td>{{ item.price | currency:'INR' }}</td>
+
+                      <td>{{ item.foodType || '—' }}</td>
+
+                      <td>
+
+                        <span
+                          class="status"
+                          [ngClass]="item.available
+                            ? 'status-green'
+                            : 'status-red'">
+
+                          {{ item.available
+                            ? 'AVAILABLE'
+                            : 'UNAVAILABLE' }}
+
+                        </span>
+
+                      </td>
+
+                      <td>
+
+                        <div class="actions">
+
+                          <button
+                            class="secondary-button small-button"
+                            [disabled]="loading"
+                            (click)="editMenuItem(item)">
+                            Edit
+                          </button>
+
+                          <button
+                            class="small-button"
+                            [ngClass]="item.available
+                              ? 'danger-button'
+                              : 'primary-button'"
+                            [disabled]="loading"
+                            (click)="toggleMenuItem(item)">
+
+                            {{ item.available ? 'Disable' : 'Enable' }}
+
+                          </button>
+
+                        </div>
+
+                      </td>
+
+                    </tr>
+
+                  } @empty {
+
+                    <tr>
+                      <td colspan="7" class="empty-state">
+                        No menu items found.
+                      </td>
+                    </tr>
+
+                  }
+
+                </tbody>
+
+              </table>
+
+            </div>
+
+          </div>
+
+        }
+
+        @case ('inventory') {
+
+          <div class="panel">
+
+            <div class="panel-header">
+              <h2>Select Restaurant</h2>
+            </div>
+
+            <select
+              class="restaurant-select"
+              [(ngModel)]="selectedRestaurantId"
+              [disabled]="loading"
+              (ngModelChange)="changeRestaurant()">
+
+              <option [ngValue]="null">Select restaurant</option>
+
+              @for (restaurant of restaurants; track restaurant.id) {
+
+                <option [ngValue]="restaurant.id">
+                  #{{ restaurant.id }} - {{ restaurant.name }}
+                </option>
+
+              }
+
+            </select>
+
+          </div>
+
+          <div class="stats-grid">
+
+            <div class="stat-card">
+              <span class="stat-label">Inventory Records</span>
+              <h2>{{ inventory.length }}</h2>
+            </div>
+
+            <div class="stat-card">
+              <span class="stat-label">Low Stock</span>
+              <h2 class="warning-text">{{ lowStockCount }}</h2>
+            </div>
+
+            <div class="stat-card">
+              <span class="stat-label">Out of Stock</span>
+              <h2 class="danger-text">{{ outOfStockCount }}</h2>
+            </div>
+
+          </div>
+
+          <div class="panel">
+
+            <div class="panel-header">
+              <h2>Inventory Monitoring</h2>
+            </div>
+
+            <div class="filters">
+
+              <select [(ngModel)]="inventoryFilter">
+                <option value="ALL">All stock</option>
+                <option value="LOW">Low stock (1–5)</option>
+                <option value="OUT">Out of stock</option>
+                <option value="RESERVED">Reserved stock</option>
+              </select>
+
+            </div>
+
+            <div class="table-wrapper">
+
+              <table>
+
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Menu Item</th>
+                    <th>Available</th>
+                    <th>Reserved</th>
+                    <th>Stock Status</th>
+                    <th>Updated At</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+
+                  @for (item of filteredInventory; track item.id) {
+
+                    <tr>
+
+                      <td>#{{ item.id }}</td>
+                      <td>{{ menuItemName(item.menuItemId) }}</td>
+                      <td><strong>{{ item.availableQuantity }}</strong></td>
+                      <td>{{ item.reservedQuantity }}</td>
+
+                      <td>
+
+                        @if (item.availableQuantity === 0) {
+
+                          <span class="status status-red">
+                            OUT OF STOCK
+                          </span>
+
+                        } @else if (item.availableQuantity <= 5) {
+
+                          <span class="status status-yellow">
+                            LOW STOCK
+                          </span>
+
+                        } @else {
+
+                          <span class="status status-green">
+                            IN STOCK
+                          </span>
+
+                        }
+
+                      </td>
+
+                      <td>{{ item.updatedAt | date:'medium' }}</td>
+
+                    </tr>
+
+                  } @empty {
+
+                    <tr>
+                      <td colspan="6" class="empty-state">
+                        No inventory records found.
+                      </td>
+                    </tr>
+
+                  }
+
+                </tbody>
+
+              </table>
+
+            </div>
+
+          </div>
+
+        }
+
+        @case ('orders') {
+
+          <div class="stats-grid">
+
+            <div class="stat-card">
+              <span class="stat-label">Total Orders</span>
+              <h2>{{ orders.length }}</h2>
+            </div>
+
+            <div class="stat-card">
+              <span class="stat-label">Active Orders</span>
+              <h2>{{ activeOrderCount }}</h2>
+            </div>
+
+            <div class="stat-card">
+              <span class="stat-label">Delivered</span>
+              <h2>{{ deliveredOrders.length }}</h2>
+            </div>
+
+            <div class="stat-card">
+              <span class="stat-label">Cancelled</span>
+              <h2>{{ cancelledOrderCount }}</h2>
+            </div>
+
+          </div>
+
+          <div class="panel">
+
+            <div class="panel-header">
+              <h2>Order Management</h2>
+              <span>{{ filteredOrders.length }} orders</span>
+            </div>
+
+            <div class="filters">
+
+              <input
+                type="search"
+                placeholder="Search order, customer or restaurant..."
+                [(ngModel)]="orderSearch">
+
+              <select [(ngModel)]="orderFilter">
+
+                <option value="ALL">All statuses</option>
+
+                @for (status of orderStatuses; track status) {
+                  <option [value]="status">
+                    {{ statusLabel(status) }}
+                  </option>
+                }
+
+              </select>
+
+            </div>
+
+            <div class="table-wrapper">
+
+              <table>
+
+                <thead>
+                  <tr>
+                    <th>Order ID</th>
+                    <th>Customer</th>
+                    <th>Restaurant</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                    <th>Created At</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+
+                  @for (order of filteredOrders; track order.orderId) {
+
+                    <tr>
+
+                      <td>#{{ order.orderId }}</td>
+                      <td>{{ userName(order.userId) }}</td>
+                      <td>{{ restaurantName(order.restaurantId) }}</td>
+                      <td>{{ order.totalAmount | currency:'INR' }}</td>
+
+                      <td>
+
+                        <span
+                          class="status"
+                          [ngClass]="statusClass(order.orderStatus)">
+                          {{ statusLabel(order.orderStatus) }}
+                        </span>
+
+                      </td>
+
+                      <td>{{ order.createdAt | date:'medium' }}</td>
+
+                      <td>
+
+                        <button
+                          class="secondary-button small-button"
+                          (click)="toggleOrderDetails(order.orderId)">
+
+                          {{ expandedOrderId === order.orderId
+                            ? 'Hide'
+                            : 'Details' }}
+
+                        </button>
+
+                      </td>
+
+                    </tr>
+
+                    @if (expandedOrderId === order.orderId) {
+
+                      <tr class="detail-row">
+
+                        <td colspan="7">
+
+                          <div class="detail-content">
+
+                            <h3>Order #{{ order.orderId }} Items</h3>
+
+                            <div class="detail-grid">
+                              <p>Customer ID: {{ order.userId }}</p>
+                              <p>Restaurant ID: {{ order.restaurantId }}</p>
+                            </div>
+
+                            <table class="nested-table">
+
+                              <thead>
+                                <tr>
+                                  <th>Item</th>
+                                  <th>Quantity</th>
+                                  <th>Price</th>
+                                  <th>Subtotal</th>
+                                </tr>
+                              </thead>
+
+                              <tbody>
+
+                                @for (item of order.items; track $index) {
+
+                                  <tr>
+                                    <td>{{ item.itemName }}</td>
+                                    <td>{{ item.quantity }}</td>
+                                    <td>{{ item.price | currency:'INR' }}</td>
+                                    <td>{{ item.subtotal | currency:'INR' }}</td>
+                                  </tr>
+
+                                }
+
+                              </tbody>
+
+                            </table>
+
+                            <p class="order-total">
+                              Total: {{ order.totalAmount | currency:'INR' }}
+                            </p>
+
+                            @if (nextOrderStatus(order.orderStatus); as next) {
+
+                              <button
+                                class="primary-button"
+                                [disabled]="loading"
+                                (click)="advanceOrder(order)">
+                                Mark as {{ statusLabel(next) }}
+                              </button>
+
+                            }
+
+                          </div>
+
+                        </td>
+
+                      </tr>
+
+                    }
+
+                  } @empty {
+
+                    <tr>
+                      <td colspan="7" class="empty-state">
+                        No orders found.
+                      </td>
+                    </tr>
+
+                  }
+
+                </tbody>
+
+              </table>
+
+            </div>
+
+          </div>
+
+        }
+
+        @case ('payments') {
+
+          <div class="stats-grid">
+
+            <div class="stat-card">
+              <span class="stat-label">Total Transactions</span>
+              <h2>{{ payments.length }}</h2>
+            </div>
+
+            <div class="stat-card">
+              <span class="stat-label">Gross Captured Amount</span>
+              <h2>{{ grossCapturedAmount | currency:'INR' }}</h2>
+            </div>
+
+            <div class="stat-card">
+              <span class="stat-label">Successful Payments</span>
+              <h2>{{ successfulPaymentAmount | currency:'INR' }}</h2>
+            </div>
+
+            <div class="stat-card">
+              <span class="stat-label">Processed Refunds</span>
+              <h2>{{ totalRefundAmount | currency:'INR' }}</h2>
+            </div>
+
+          </div>
+
+          <div class="panel">
+
+            <div class="panel-header">
+              <h2>Payment Transactions</h2>
+              <span>{{ filteredPayments.length }} transactions</span>
+            </div>
+
+            <div class="filters">
+
+              <input
+                type="search"
+                placeholder="Search payment, order or customer..."
+                [(ngModel)]="paymentSearch">
+
+              <select [(ngModel)]="paymentFilter">
+
+                <option value="ALL">All statuses</option>
+
+                @for (status of paymentStatuses; track status) {
+                  <option [value]="status">{{ status }}</option>
+                }
+
+              </select>
+
+            </div>
+
+            <div class="table-wrapper">
+
+              <table>
+
+                <thead>
+                  <tr>
+                    <th>Payment ID</th>
+                    <th>Order ID</th>
+                    <th>Customer</th>
+                    <th>Method</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                    <th>Created At</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+
+                  @for (payment of filteredPayments; track payment.id) {
+
+                    <tr>
+
+                      <td>#{{ payment.id }}</td>
+                      <td>#{{ payment.orderId }}</td>
+                      <td>{{ userName(payment.userId) }}</td>
+                      <td>{{ payment.paymentMethod }}</td>
+                      <td>{{ payment.amount | currency:payment.currency }}</td>
+
+                      <td>
+                        <span
+                          class="status"
+                          [ngClass]="statusClass(payment.status)">
+                          {{ payment.status }}
+                        </span>
+                      </td>
+
+                      <td>{{ payment.createdAt | date:'medium' }}</td>
+
+                      <td>
+
+                        <button
+                          class="secondary-button small-button"
+                          (click)="togglePaymentDetails(payment.id)">
+
+                          {{ expandedPaymentId === payment.id
+                            ? 'Hide'
+                            : 'Details' }}
+
+                        </button>
+
+                      </td>
+
+                    </tr>
+
+                    @if (expandedPaymentId === payment.id) {
+
+                      <tr class="detail-row">
+
+                        <td colspan="8">
+
+                          <div class="detail-content">
+
+                            <h3>Payment #{{ payment.id }}</h3>
+
+                            <div class="detail-grid">
+
+                              <div>
+                                <label>Razorpay Order ID</label>
+                                <p>{{ payment.razorpayOrderId || '—' }}</p>
+                              </div>
+
+                              <div>
+                                <label>Razorpay Payment ID</label>
+                                <p>{{ payment.razorpayPaymentId || '—' }}</p>
+                              </div>
+
+                              <div>
+                                <label>Customer ID</label>
+                                <p>{{ payment.userId }}</p>
+                              </div>
+
+                              <div>
+                                <label>Updated At</label>
+                                <p>{{ payment.updatedAt | date:'medium' }}</p>
+                              </div>
+
+                            </div>
+
+                          </div>
+
+                        </td>
+
+                      </tr>
+
+                    }
+
+                  } @empty {
+
+                    <tr>
+                      <td colspan="8" class="empty-state">
+                        No payments found.
+                      </td>
+                    </tr>
+
+                  }
+
+                </tbody>
+
+              </table>
+
+            </div>
+
+          </div>
+
+        }
+
+        @case ('refunds') {
+
+          <div class="stats-grid">
+
+            <div class="stat-card">
+              <span class="stat-label">Refund Records</span>
+              <h2>{{ refunds.length }}</h2>
+            </div>
+
+            <div class="stat-card">
+              <span class="stat-label">Processed Refund Amount</span>
+              <h2>{{ totalRefundAmount | currency:'INR' }}</h2>
+            </div>
+
+          </div>
+
+          <div class="panel">
+
+            <div class="panel-header">
+              <h2>Refund Monitoring</h2>
+            </div>
+
+            <div class="filters">
+
+              <input
+                type="search"
+                placeholder="Search refund, payment or order..."
+                [(ngModel)]="refundSearch">
+
+              <select [(ngModel)]="refundFilter">
+
+                <option value="ALL">All statuses</option>
+
+                @for (status of refundStatuses; track status) {
+                  <option [value]="status">{{ status }}</option>
+                }
+
+              </select>
+
+            </div>
+
+            <div class="table-wrapper">
+
+              <table>
+
+                <thead>
+                  <tr>
+                    <th>Refund ID</th>
+                    <th>Payment ID</th>
+                    <th>Order ID</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                    <th>Created At</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+
+                  @for (refund of filteredRefunds; track refund.id) {
+
+                    <tr>
+
+                      <td>#{{ refund.id }}</td>
+                      <td>#{{ refund.paymentId }}</td>
+                      <td>#{{ refund.orderId }}</td>
+                      <td>{{ refund.amount | currency:'INR' }}</td>
+
+                      <td>
+                        <span
+                          class="status"
+                          [ngClass]="statusClass(refund.status)">
+                          {{ refund.status }}
+                        </span>
+                      </td>
+
+                      <td>{{ refund.createdAt | date:'medium' }}</td>
+
+                      <td>
+
+                        <button
+                          class="secondary-button small-button"
+                          (click)="toggleRefundDetails(refund.id)">
+
+                          {{ expandedRefundId === refund.id
+                            ? 'Hide'
+                            : 'Details' }}
+
+                        </button>
+
+                      </td>
+
+                    </tr>
+
+                    @if (expandedRefundId === refund.id) {
+
+                      <tr class="detail-row">
+
+                        <td colspan="7">
+
+                          <div class="detail-content">
+
+                            <h3>Refund Details</h3>
+
+                            <div class="detail-grid">
+
+                              <div>
+                                <label>Refund Request ID</label>
+                                <p>{{ refund.refundRequestId }}</p>
+                              </div>
+
+                              <div>
+                                <label>Razorpay Refund ID</label>
+                                <p>{{ refund.razorpayRefundId || '—' }}</p>
+                              </div>
+
+                              <div>
+                                <label>Failure Reason</label>
+                                <p>{{ refund.failureReason || 'None' }}</p>
+                              </div>
+
+                              <div>
+                                <label>Updated At</label>
+                                <p>{{ refund.updatedAt | date:'medium' }}</p>
+                              </div>
+
+                            </div>
+
+                          </div>
+
+                        </td>
+
+                      </tr>
+
+                    }
+
+                  } @empty {
+
+                    <tr>
+                      <td colspan="7" class="empty-state">
+                        No refunds found.
+                      </td>
+                    </tr>
+
+                  }
+
+                </tbody>
+
+              </table>
+
+            </div>
+
+          </div>
+
+        }
+
+        @case ('notifications') {
+
+          <div class="stats-grid">
+
+            <div class="stat-card">
+              <span class="stat-label">Total DLT Events</span>
+              <h2>{{ dltEvents.length }}</h2>
+            </div>
+
+            <div class="stat-card">
+              <span class="stat-label">Pending Replay</span>
+              <h2 class="warning-text">{{ pendingDltCount }}</h2>
+            </div>
+
+            <div class="stat-card">
+              <span class="stat-label">Replayed</span>
+              <h2>{{ replayedDltCount }}</h2>
+            </div>
+
+            <div class="stat-card">
+              <span class="stat-label">Stuck Events</span>
+              <h2 class="danger-text">{{ stuckEvents.length }}</h2>
+            </div>
+
+          </div>
+
+          <div class="notice">
+            REPLAYED indicates that Kafka accepted the replay.
+            It does not confirm successful email delivery.
+            Verify the notification failure before replaying events.
+          </div>
+
+          <div class="panel">
+
+            <div class="panel-header">
+              <h2>Dead Letter Topic Management</h2>
+              <span>{{ filteredDltEvents.length }} events</span>
+            </div>
+
+            <div class="filters">
+
+              <input
+                type="search"
+                placeholder="Search event ID, order or event type..."
+                [(ngModel)]="dltSearch">
+
+              <select [(ngModel)]="dltFilter">
+
+                <option value="ALL">All statuses</option>
+                <option value="STUCK">Stuck events</option>
+
+                @for (status of dltStatuses; track status) {
+
+                  <option [value]="status">
+                    {{ statusLabel(status) }}
+                  </option>
+
+                }
+
+              </select>
+
+            </div>
+
+            <div class="table-wrapper">
+
+              <table>
+
+                <thead>
+                  <tr>
+                    <th>Event ID</th>
+                    <th>Order ID</th>
+                    <th>Event Type</th>
+                    <th>Status</th>
+                    <th>Received At</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+
+                  @for (event of filteredDltEvents; track event.id) {
+
+                    <tr>
+
+                      <td>#{{ event.id }}</td>
+                      <td>#{{ event.orderId }}</td>
+                      <td>{{ statusLabel(event.eventType) }}</td>
+
+                      <td>
+
+                        <span
+                          class="status"
+                          [ngClass]="statusClass(event.status)">
+                          {{ statusLabel(event.status) }}
+                        </span>
+
+                        @if (isStuck(event.id)) {
+                          <span class="status status-red">STUCK</span>
+                        }
+
+                      </td>
+
+                      <td>{{ event.receivedAt | date:'medium' }}</td>
+
+                      <td>
+
+                        <div class="actions">
+
+                          <button
+                            class="secondary-button small-button"
+                            (click)="toggleDltDetails(event.id)">
+
+                            {{ expandedDltId === event.id
+                              ? 'Hide'
+                              : 'Details' }}
+
+                          </button>
+
+                          @if (event.status === 'PENDING') {
+
+                            <button
+                              class="primary-button small-button"
+                              [disabled]="loading"
+                              (click)="replayEvent(event)">
+                              Replay
+                            </button>
+
+                          }
+
+                          @if (event.status === 'REPLAYING' &&
+                               isStuck(event.id)) {
+
+                            <button
+                              class="danger-button small-button"
+                              [disabled]="loading"
+                              (click)="markEventUnknown(event)">
+                              Mark Unknown
+                            </button>
+
+                          }
+
+                        </div>
+
+                      </td>
+
+                    </tr>
+
+                    @if (expandedDltId === event.id) {
+
+                      <tr class="detail-row">
+
+                        <td colspan="6">
+
+                          <div class="detail-content">
+
+                            <h3>Event #{{ event.id }} Details</h3>
+
+                            <div class="detail-grid">
+
+                              <div>
+                                <label>Source Topic</label>
+                                <p>{{ event.sourceTopic }}</p>
+                              </div>
+
+                              <div>
+                                <label>Partition / Offset</label>
+                                <p>
+                                  {{ event.sourcePartition }} /
+                                  {{ event.sourceOffset }}
+                                </p>
+                              </div>
+
+                              <div>
+                                <label>Replay Started At</label>
+                                <p>
+                                  {{ (event.replayStartedAt | date:'medium') || '—' }}
+                                </p>
+                              </div>
+
+                              <div>
+                                <label>Replayed At</label>
+                                <p>
+                                  {{ (event.replayedAt | date:'medium') || '—' }}
+                                </p>
+                              </div>
+
+                            </div>
+
+                            <label>Failure Reason</label>
+
+                            <p class="failure-reason">
+                              {{ event.failureReason || 'None' }}
+                            </p>
+
+                            <label>Event Payload</label>
+
+                            <pre>{{ formatPayload(event.eventPayload) }}</pre>
+
+                          </div>
+
+                        </td>
+
+                      </tr>
+
+                    }
+
+                  } @empty {
+
+                    <tr>
+                      <td colspan="6" class="empty-state">
+                        No matching DLT events.
+                      </td>
+                    </tr>
+
+                  }
+
+                </tbody>
+
+              </table>
+
+            </div>
+
+          </div>
+
+        }
+
+        @case ('analytics') {
+
+          <div class="stats-grid">
+
+            <div class="stat-card">
+              <span class="stat-label">Completed Order Value</span>
+              <h2>{{ completedOrderValue | currency:'INR' }}</h2>
+            </div>
+
+            <div class="stat-card">
+              <span class="stat-label">Average Completed Order</span>
+              <h2>{{ averageOrderValue | currency:'INR' }}</h2>
+            </div>
+
+            <div class="stat-card">
+              <span class="stat-label">Gross Captured Payments</span>
+              <h2>{{ grossCapturedAmount | currency:'INR' }}</h2>
+            </div>
+
+            <div class="stat-card">
+              <span class="stat-label">Processed Refunds</span>
+              <h2>{{ totalRefundAmount | currency:'INR' }}</h2>
+            </div>
+
+          </div>
+
+          <div class="analytics-grid">
+
+            <div class="panel">
+
+              <div class="panel-header">
+                <h2>Order Status Distribution</h2>
+              </div>
+
+              @for (item of orderStatistics; track item.status) {
+
+                <div class="chart-row">
+
+                  <div class="chart-label">
+                    <span>{{ statusLabel(item.status) }}</span>
+                    <strong>{{ item.count }}</strong>
+                  </div>
+
+                  <div class="chart-track">
+                    <div
+                      class="chart-fill"
+                      [style.width.%]="item.percentage">
+                    </div>
+                  </div>
+
+                </div>
+
+              }
+
+            </div>
+
+            <div class="panel">
+
+              <div class="panel-header">
+                <h2>User Distribution</h2>
+              </div>
+
+              <div class="distribution-item">
+                <span>Customers</span>
+                <strong>{{ customerCount }}</strong>
+              </div>
+
+              <div class="distribution-item">
+                <span>Restaurant Owners</span>
+                <strong>{{ ownerCount }}</strong>
+              </div>
+
+              <div class="distribution-item">
+                <span>Administrators</span>
+                <strong>{{ adminCount }}</strong>
+              </div>
+
+              <div class="distribution-item">
+                <span>Total Users</span>
+                <strong>{{ users.length }}</strong>
+              </div>
+
+            </div>
+
+          </div>
+
+          <div class="panel">
+
+            <div class="panel-header">
+              <h2>Restaurant Performance</h2>
+            </div>
+
+            <div class="table-wrapper">
+
+              <table>
+
+                <thead>
+                  <tr>
+                    <th>Restaurant</th>
+                    <th>Total Orders</th>
+                    <th>Completed</th>
+                    <th>Cancelled</th>
+                    <th>Completed Order Value</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+
+                  @for (restaurant of restaurantStatistics; track restaurant.id) {
+
+                    <tr>
+                      <td><strong>{{ restaurant.name }}</strong></td>
+                      <td>{{ restaurant.orders }}</td>
+                      <td>{{ restaurant.completed }}</td>
+                      <td>{{ restaurant.cancelled }}</td>
+                      <td>{{ restaurant.sales | currency:'INR' }}</td>
+                    </tr>
+
+                  } @empty {
+
+                    <tr>
+                      <td colspan="5" class="empty-state">
+                        No restaurant data available.
+                      </td>
+                    </tr>
+
+                  }
+
+                </tbody>
+
+              </table>
+
+            </div>
+
+          </div>
+
+        }
+
+        @case ('profile') {
+
+          <div class="profile-grid">
+
+            <div class="panel">
+
+              <div class="profile-heading">
+
+                <div class="profile-avatar">
+                  {{ user?.name?.charAt(0)?.toUpperCase() || 'A' }}
+                </div>
+
+                <h2>{{ user?.name }}</h2>
+                <p>{{ user?.email }}</p>
+
+                <span class="status status-blue">
+                  ADMINISTRATOR
+                </span>
+
+              </div>
+
+              <form (ngSubmit)="updateProfile()">
+
+                <div class="form-group">
+                  <label>Full Name</label>
+                  <input
+                    name="profileName"
+                    [(ngModel)]="profileName"
+                    maxlength="100"
+                    required>
+                </div>
+
+                <div class="form-group">
+                  <label>Email Address</label>
+                  <input
+                    type="email"
+                    [value]="user?.email || ''"
+                    readonly>
+                </div>
+
+                <div class="form-group">
+                  <label>Role</label>
+                  <input value="ADMIN" readonly>
+                </div>
+
+                <button
+                  class="primary-button"
+                  type="submit"
+                  [disabled]="loading">
+                  Update Profile
+                </button>
+
+              </form>
+
+            </div>
+
+            <div class="panel">
+
+              <div class="panel-header">
+                <h2>Change Password</h2>
+              </div>
+
+              <form (ngSubmit)="changePassword()">
+
+                <div class="form-group">
+                  <label>Current Password</label>
+                  <input
+                    type="password"
+                    name="currentPassword"
+                    autocomplete="current-password"
+                    [(ngModel)]="currentPassword"
+                    required>
+                </div>
+
+                <div class="form-group">
+                  <label>New Password</label>
+                  <input
+                    type="password"
+                    name="newPassword"
+                    autocomplete="new-password"
+                    [(ngModel)]="newPassword"
+                    minlength="8"
+                    required>
+                </div>
+
+                <div class="form-group">
+                  <label>Confirm New Password</label>
+                  <input
+                    type="password"
+                    name="confirmPassword"
+                    autocomplete="new-password"
+                    [(ngModel)]="confirmPassword"
+                    required>
+                </div>
+
+                <button
+                  class="primary-button"
+                  type="submit"
+                  [disabled]="loading">
+                  Change Password
+                </button>
+
+              </form>
+
+              <p class="muted password-note">
+                Changing your password will require you to log in again.
+              </p>
+
+            </div>
+
+          </div>
+
+        }
+
+      }
+
+    }
+
+    <footer class="footer">
+      QuickBite Administration
+    </footer>
+
+  </main>
+
+</div>

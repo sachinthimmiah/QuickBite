@@ -1,0 +1,344 @@
+# Spring WebFlux – Event Loop & Reactive Programming Notes
+
+## 1. What is a Thread?
+
+A thread is a unit of execution within a program.
+
+It performs tasks such as:
+- Processing HTTP requests.
+- Executing Java code.
+- Communicating with databases.
+- Performing calculations.
+
+A Java application can have multiple threads executing different tasks concurrently.
+
+## 2. What is an Event Loop Thread?
+
+An event-loop thread is a thread that handles incoming events and coordinates asynchronous operations.
+
+In Spring WebFlux, event-loop threads handle network requests and responses.
+
+**Real-world example: Restaurant waiter**
+
+Imagine a waiter serving multiple tables:
+
+1. Table 1 places an order.
+2. The waiter sends the order to the kitchen.
+3. Instead of waiting in the kitchen, the waiter serves Table 2.
+4. Then the waiter serves Table 3.
+5. When Table 1's food is ready, the waiter serves it.
+
+The waiter doesn't waste time waiting for one order.
+
+Similarly, an event-loop thread can coordinate multiple requests without waiting for each network operation to finish.
+
+### Important points
+- Event-loop threads handle multiple requests.
+- They should not perform blocking operations.
+- They are efficient for asynchronous network communication.
+- WebFlux uses Reactor Netty by default.
+
+## 3. Blocking vs Non-Blocking I/O
+
+### Blocking I/O
+
+The thread waits until an operation completes.
+
+Example using StringRedisTemplate:
+
+```java
+Boolean result = redisTemplate.hasKey("blacklist:" + token);
+```
+
+Execution:
+
+1. Thread sends a request to Redis.
+2. Redis processes the request.
+3. Thread waits for Redis.
+4. Redis returns the result.
+5. Thread continues execution.
+
+**Problem:** While waiting, the thread cannot perform other work.
+
+### Non-Blocking I/O
+
+The thread initiates an operation without waiting for its response.
+
+Example using ReactiveStringRedisTemplate:
+
+```java
+Mono<Boolean> result =
+        redisTemplate.hasKey("blacklist:" + token);
+```
+
+Execution:
+
+1. Thread initiates the Redis operation.
+2. It doesn't wait for Redis.
+3. It can handle other available work.
+4. Redis responds asynchronously.
+5. The reactive pipeline continues when the result arrives.
+
+**Advantage:** Better utilization of event-loop threads.
+
+## 4. What is Spring WebFlux?
+
+Spring WebFlux is Spring's reactive web framework.
+
+It supports asynchronous and non-blocking request processing.
+
+### Common characteristics
+- Supports non-blocking I/O.
+- Uses Project Reactor.
+- Uses Mono and Flux.
+- Works with Reactor Netty.
+- Suitable for applications handling many concurrent network requests.
+
+Our QuickBite API Gateway uses:
+
+```xml
+<dependency>
+    <groupId>org.springframework.cloud</groupId>
+    <artifactId>spring-cloud-starter-gateway-server-webflux</artifactId>
+</dependency>
+```
+
+## 5. What is Mono?
+
+Mono is a reactive type provided by Project Reactor.
+
+It represents an asynchronous computation that emits:
+- Zero values, or
+- One value, or
+- An error.
+
+Examples:
+
+```java
+Mono<String> name;
+Mono<Boolean> result;
+Mono<User> user;
+```
+
+### Important
+
+`Mono<Boolean>` is not an actual Boolean value.
+
+It represents a reactive computation that will provide a Boolean result.
+
+Example:
+
+```java
+Mono<Boolean> result =
+        redisTemplate.hasKey("blacklist:" + token);
+```
+
+The result is not directly available as a normal Boolean.
+
+### Mono with flatMap()
+
+```java
+result.flatMap(blacklisted -> {
+
+    if (blacklisted) {
+        return Mono.just("Token is blacklisted");
+    }
+
+    return Mono.just("Token is not blacklisted");
+});
+```
+
+`flatMap()` processes the emitted value and returns another reactive publisher.
+
+## 6. What is Flux?
+
+Flux is another reactive type provided by Project Reactor.
+
+It represents an asynchronous computation that can emit zero, one, or multiple values.
+
+Examples:
+
+```java
+Flux<String> names;
+Flux<User> users;
+```
+
+### Mono vs Flux
+
+| Mono | Flux |
+|---|---|
+| Zero or one value | Zero or multiple values |
+| Mono<User> | Flux<User> |
+| One user result | Multiple user results |
+| Single Redis check | Stream of Redis results |
+
+**Remember:**
+- Mono = Single result.
+- Flux = Multiple results.
+
+## 7. StringRedisTemplate vs ReactiveStringRedisTemplate
+
+| StringRedisTemplate | ReactiveStringRedisTemplate |
+|---|---|
+| Synchronous | Reactive |
+| Blocking operations | Non-blocking operations |
+| Returns ordinary values | Returns Mono or Flux |
+| Thread waits for Redis | Thread does not wait for Redis |
+| Suitable for traditional synchronous applications | Suitable for reactive applications |
+
+### Blocking example
+
+```java
+public boolean isTokenBlacklisted(String token) {
+
+    return Boolean.TRUE.equals(
+        redisTemplate.hasKey("blacklist:" + token)
+    );
+}
+```
+
+### Reactive example
+
+```java
+public Mono<Boolean> isTokenBlacklisted(String token) {
+
+    return redisTemplate.hasKey("blacklist:" + token);
+}
+```
+
+## 8. Why Do We Use Reactive Redis in QuickBite?
+
+Our API Gateway uses Spring WebFlux.
+
+Previously, we used StringRedisTemplate, which performs blocking Redis operations.
+
+This meant we needed:
+
+```java
+Mono.fromCallable(() -> {
+
+    return tokenBlacklistService
+            .isTokenBlacklisted(token);
+
+}).subscribeOn(Schedulers.boundedElastic());
+```
+
+Why?
+
+Because boundedElastic moves blocking work away from the event-loop thread.
+
+However, after migrating to ReactiveStringRedisTemplate, we can compose Redis operations directly using Mono.
+
+This avoids blocking the Gateway event-loop thread for Redis I/O.
+
+## 9. What is boundedElastic?
+
+`Schedulers.boundedElastic()` is a Reactor scheduler designed for blocking operations.
+
+It provides a managed pool of worker threads.
+
+Example:
+
+```java
+Mono.fromCallable(() -> {
+
+    return redisTemplate.hasKey("blacklist:" + token);
+
+}).subscribeOn(Schedulers.boundedElastic());
+```
+
+Here:
+- `fromCallable()` wraps a synchronous operation.
+- `subscribeOn()` schedules that operation on boundedElastic.
+- The blocking operation does not execute on the event-loop thread.
+
+**Important:** boundedElastic is not necessary for genuinely non-blocking reactive Redis operations.
+
+## 10. Important Technical Clarifications
+
+1. Reactive does not mean that no threads are used.
+2. Reactive Redis uses asynchronous network I/O.
+3. Lettuce can use shared event-loop resources internally.
+4. The Gateway event-loop thread does not necessarily execute every stage of a reactive pipeline.
+5. Never block an event-loop thread with synchronous database or Redis calls.
+6. Reactive programming improves resource utilization, especially under high concurrency.
+7. Reactive code does not automatically make every operation non-blocking. All I/O operations in the pipeline must use non-blocking APIs.
+
+## 11. QuickBite API Gateway – Authentication Flow
+
+When a user accesses a protected endpoint:
+
+1. API Gateway receives the HTTP request.
+2. JwtAuthenticationFilter extracts the JWT.
+3. JwtService validates the JWT signature and expiration.
+4. TokenBlacklistService checks Redis using ReactiveStringRedisTemplate.
+5. UserTokenInvalidationService checks whether the token was invalidated after a password change.
+6. If valid, the Gateway forwards the request to the relevant microservice.
+7. Otherwise, it returns HTTP 401 Unauthorized.
+
+Redis keys remain unchanged:
+
+```text
+blacklist:<full-token>
+
+user-token-invalid-after:<lowercase-email>
+```
+
+## 12. Interview Questions and Answers
+
+**Q1. What is an event-loop thread?**
+
+An event-loop thread handles incoming events and coordinates asynchronous operations without blocking while waiting for I/O responses.
+
+**Q2. What is blocking I/O?**
+
+Blocking I/O makes a thread wait until an I/O operation completes.
+
+**Q3. What is non-blocking I/O?**
+
+Non-blocking I/O allows a thread to continue handling other work while waiting for an I/O response.
+
+**Q4. What is Mono?**
+
+Mono is a Project Reactor type that represents an asynchronous computation emitting zero or one value.
+
+**Q5. What is Flux?**
+
+Flux is a Project Reactor type that represents an asynchronous computation emitting zero or multiple values.
+
+**Q6. Difference between StringRedisTemplate and ReactiveStringRedisTemplate?**
+
+StringRedisTemplate performs synchronous, blocking Redis operations, whereas ReactiveStringRedisTemplate provides reactive, non-blocking Redis operations.
+
+**Q7. Why should we avoid blocking event-loop threads?**
+
+Because blocking prevents event-loop threads from processing other requests, reducing application scalability.
+
+**Q8. What is boundedElastic?**
+
+It is a Reactor scheduler designed to execute blocking operations on a managed pool of worker threads.
+
+**Q9. Does reactive programming create a separate thread for every request?**
+
+No. Reactive programming uses asynchronous execution and shared resources. It does not require a dedicated thread for every request.
+
+**Q10. Why use Reactive Redis in Spring Cloud Gateway?**
+
+Spring Cloud Gateway is based on WebFlux. Reactive Redis allows Redis I/O to be performed without blocking the Gateway's event-loop threads.
+
+---
+
+## Quick Revision
+
+- Thread = Unit of execution.
+- Event Loop = Coordinates asynchronous events and operations.
+- Blocking I/O = Thread waits for an operation.
+- Non-Blocking I/O = Thread can continue other work while waiting for I/O.
+- WebFlux = Reactive web framework.
+- Mono = Zero or one value.
+- Flux = Zero or multiple values.
+- StringRedisTemplate = Synchronous Redis.
+- ReactiveStringRedisTemplate = Reactive Redis.
+- boundedElastic = Scheduler for blocking operations.
+
+**Main takeaway:** In Spring WebFlux, use non-blocking operations wherever possible so event-loop threads remain available to process other requests.

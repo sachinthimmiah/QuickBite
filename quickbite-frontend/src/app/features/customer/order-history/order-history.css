@@ -1,0 +1,636 @@
+:host {
+    display: block;
+    min-height: 100vh;
+    background-color: #f8f8f8;
+    font-family: Arial, sans-serif;
+    color: #333;
+}
+
+.navbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    padding: 16px 40px;
+    background: white;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+}
+
+.brand {
+    color: #ff6600;
+    font-size: 28px;
+    font-weight: bold;
+}
+
+.order-history-container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 35px 25px;
+    box-sizing: border-box;
+}
+
+.page-header,
+.section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 25px;
+}
+
+.page-header h1 {
+    font-size: 32px;
+    margin: 0 0 10px;
+}
+
+.page-header p {
+    color: #666;
+    margin: 0;
+    line-height: 1.5;
+}
+
+.primary-button,
+.secondary-button,
+.danger-button {
+    border-radius: 8px;
+    padding: 11px 18px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.primary-button {
+    background-color: #ff6600;
+    color: white;
+    border: 1px solid #ff6600;
+}
+
+.primary-button:hover:not(:disabled) {
+    background-color: #e65c00;
+}
+
+.secondary-button {
+    background-color: white;
+    color: #ff6600;
+    border: 1px solid #ff6600;
+}
+
+.secondary-button:hover:not(:disabled) {
+    background-color: #fff3e8;
+}
+
+.danger-button {
+    background-color: #dc2626;
+    color: white;
+    border: 1px solid #dc2626;
+}
+
+.danger-button:hover:not(:disabled) {
+    background-color: #b91c1c;
+}
+
+button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+button:focus-visible {
+    outline: 2px solid #ff6600;
+    outline-offset: 3px;
+}
+
+.filter-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 25px;
+}
+
+.filter-container button {
+    background-color: white;
+    color: #444;
+    border: 1px solid #ddd;
+    border-radius: 25px;
+    padding: 10px 17px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.filter-container button:hover:not(:disabled) {
+    border-color: #ff6600;
+    color: #ff6600;
+}
+
+.filter-container button.active {
+    background-color: #ff6600;
+    color: white;
+    border-color: #ff6600;
+}
+
+.order-count {
+    color: #666;
+    font-size: 14px;
+    margin-bottom: 15px;
+}
+
+.orders-list {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.order-card {
+    background-color: white;
+    border: 1px solid #eee;
+    border-radius: 14px;
+    padding: 24px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+}
+
+.order-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 15px;
+    border-bottom: 1px solid #eee;
+    padding-bottom: 20px;
+}
+
+.restaurant-information {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-width: 0;
+}
+
+.restaurant-image,
+.restaurant-placeholder {
+    width: 85px;
+    height: 85px;
+    border-radius: 10px;
+    flex-shrink: 0;
+}
+
+.restaurant-image {
+    object-fit: cover;
+}
+
+.restaurant-placeholder {
+    background-color: #fff3e8;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 32px;
+}
+
+.order-heading {
+    min-width: 0;
+}
+
+.order-heading h2 {
+    font-size: 20px;
+    margin: 0 0 8px;
+    overflow-wrap: anywhere;
+}
+
+.order-heading p {
+    color: #777;
+    font-size: 13px;
+    margin: 5px 0;
+}
+
+.status-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 7px 13px;
+    border-radius: 20px;
+    background-color: #f0f0f0;
+    color: #555;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.status-pending,
+.status-created,
+.status-cancelling {
+    background-color: #fef3c7;
+    color: #92400e;
+}
+
+.status-confirming {
+    background-color: #e0e7ff;
+    color: #3730a3;
+}
+
+.status-confirmed,
+.status-success,
+.status-delivered {
+    background-color: #dcfce7;
+    color: #166534;
+}
+
+.status-preparing {
+    background-color: #ffedd5;
+    color: #9a3412;
+}
+
+.status-ready {
+    background-color: #ccfbf1;
+    color: #115e59;
+}
+
+.status-out-for-delivery,
+.status-refunded {
+    background-color: #dbeafe;
+    color: #1e40af;
+}
+
+.status-cancelled,
+.status-failed {
+    background-color: #fee2e2;
+    color: #991b1b;
+}
+
+.order-summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+    padding: 20px 0;
+}
+
+.summary-field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.field-label {
+    font-size: 13px;
+    color: #777;
+}
+
+.order-amount {
+    color: #ff6600;
+    font-size: 20px;
+}
+
+.item-preview {
+    padding: 13px 15px;
+    background-color: #f8f8f8;
+    border-radius: 8px;
+    font-size: 14px;
+    color: #555;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+
+.order-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 18px;
+}
+
+.order-details {
+    border-top: 1px solid #eee;
+    margin-top: 20px;
+    padding-top: 20px;
+}
+
+.order-details h3 {
+    font-size: 18px;
+    margin: 0 0 15px;
+}
+
+.section-header h3 {
+    margin: 0;
+}
+
+.table-container {
+    overflow-x: auto;
+}
+
+.items-table {
+    width: 100%;
+    min-width: 420px;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+.items-table th {
+    background-color: #f8f8f8;
+    padding: 12px;
+    text-align: left;
+    color: #555;
+}
+
+.items-table td {
+    padding: 14px 12px;
+    border-bottom: 1px solid #eee;
+}
+
+.items-table th:not(:first-child),
+.items-table td:not(:first-child) {
+    text-align: right;
+}
+
+.total-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background-color: #fff3e8;
+    border-radius: 8px;
+    padding: 16px;
+    margin-top: 18px;
+    font-weight: 600;
+}
+
+.total-row strong {
+    color: #ff6600;
+    font-size: 21px;
+}
+
+.payment-section,
+.tracking-section,
+.cancelled-section {
+    border: 1px solid #eee;
+    border-radius: 10px;
+    padding: 20px;
+    margin-top: 22px;
+}
+
+.information-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    padding: 12px 0;
+    border-bottom: 1px solid #eee;
+    font-size: 14px;
+}
+
+.information-row:last-child {
+    border-bottom: none;
+}
+
+.information-row>span:first-child {
+    color: #666;
+}
+
+.information-row strong {
+    text-align: right;
+    overflow-wrap: anywhere;
+    min-width: 0;
+}
+
+.timeline {
+    display: flex;
+    flex-direction: column;
+}
+
+.timeline-step {
+    display: flex;
+    align-items: flex-start;
+    gap: 15px;
+    position: relative;
+    min-height: 62px;
+    padding-bottom: 18px;
+    box-sizing: border-box;
+    color: #999;
+}
+
+.timeline-step:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    width: 2px;
+    background-color: #e5e7eb;
+    left: 14px;
+    top: 30px;
+    bottom: 0;
+}
+
+.timeline-step.completed:not(:last-child)::before {
+    background-color: #86efac;
+}
+
+.timeline-marker {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background-color: #f0f0f0;
+    color: #999;
+    flex-shrink: 0;
+    font-weight: bold;
+    z-index: 1;
+}
+
+.timeline-step.completed {
+    color: #166534;
+}
+
+.timeline-step.completed .timeline-marker {
+    background-color: #16a34a;
+    color: white;
+}
+
+.timeline-step.current .timeline-marker {
+    outline: 3px solid #fed7aa;
+    outline-offset: 2px;
+}
+
+.timeline-step.current {
+    color: #c2410c;
+}
+
+.timeline-content {
+    padding-top: 5px;
+}
+
+.timeline-content p {
+    color: #777;
+    font-size: 13px;
+    line-height: 1.5;
+    margin: 6px 0 0;
+}
+
+.cancelled-section {
+    background-color: #fff7ed;
+    border-color: #fed7aa;
+}
+
+.cancelled-section h3 {
+    color: #9a3412;
+}
+
+.cancelled-section p {
+    font-size: 14px;
+    line-height: 1.6;
+    margin: 0;
+}
+
+.cancellation-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 20px;
+}
+
+.confirmation-panel {
+    padding: 20px;
+    border: 1px solid #fecaca;
+    border-radius: 10px;
+    background-color: #fef2f2;
+    margin-top: 20px;
+}
+
+.confirmation-panel h3 {
+    color: #991b1b;
+}
+
+.confirmation-panel p {
+    color: #555;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.confirmation-actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 20px;
+}
+
+.error-message,
+.success-message {
+    padding: 12px 15px;
+    border-radius: 8px;
+    font-size: 14px;
+    line-height: 1.6;
+    margin: 12px 0;
+}
+
+.error-message {
+    color: #991b1b;
+    background-color: #fee2e2;
+}
+
+.success-message {
+    color: #166534;
+    background-color: #dcfce7;
+}
+
+.state-container {
+    background-color: white;
+    border-radius: 14px;
+    padding: 60px 25px;
+    text-align: center;
+}
+
+.state-container p {
+    color: #777;
+    line-height: 1.6;
+}
+
+.loading-spinner {
+    width: 35px;
+    height: 35px;
+    margin: 0 auto;
+    border: 4px solid #ffe0cc;
+    border-top-color: #ff6600;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (max-width: 600px) {
+    .navbar {
+        padding: 14px 15px;
+        flex-wrap: wrap;
+    }
+
+    .brand {
+        font-size: 24px;
+    }
+
+    .order-history-container {
+        padding: 25px 15px;
+    }
+
+    .page-header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .page-header h1 {
+        font-size: 26px;
+    }
+
+    .page-header .primary-button {
+        width: 100%;
+    }
+
+    .order-card {
+        padding: 16px;
+    }
+
+    .order-card-header {
+        flex-wrap: wrap;
+    }
+
+    .restaurant-image,
+    .restaurant-placeholder {
+        width: 65px;
+        height: 65px;
+    }
+
+    .order-heading h2 {
+        font-size: 17px;
+    }
+
+    .order-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .section-header {
+        flex-wrap: wrap;
+    }
+
+    .order-actions button {
+        width: 100%;
+    }
+
+    .information-row {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .payment-section,
+    .tracking-section,
+    .cancelled-section {
+        padding: 15px;
+    }
+
+    .confirmation-actions button {
+        flex: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .loading-spinner {
+        animation: none;
+    }
+
+    button {
+        transition: none;
+    }
+}

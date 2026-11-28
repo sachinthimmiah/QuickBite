@@ -1,0 +1,338 @@
+
+<header class="navbar">
+
+    <div class="brand">QuickBite</div>
+
+    <button
+        type="button"
+        class="secondary-button"
+        [disabled]="isUpdating || isChangingPassword"
+        (click)="backToDashboard()">
+        ← Back to Dashboard
+    </button>
+
+</header>
+
+<main class="profile-container">
+
+    <section class="page-header">
+
+        <h1>My Profile</h1>
+
+        <p>Manage your personal information and account security.</p>
+
+    </section>
+
+    @if (isloading) {
+
+        <div class="profile-card state-container" role="status">
+
+            <div class="loading-spinner"></div>
+
+            <p>Loading your profile...</p>
+
+        </div>
+
+    } @else if (errorMessage) {
+
+        <div class="profile-card state-container" role="alert">
+
+            <p class="error-message">{{ errorMessage }}</p>
+
+            <button
+                type="button"
+                class="primary-button"
+                (click)="loadProfile()">
+                Retry
+            </button>
+
+        </div>
+
+    } @else if (user) {
+
+        <section class="profile-card profile-overview">
+
+            <div class="profile-avatar">
+                {{ getInitial() }}
+            </div>
+
+            <div class="profile-identity">
+
+                <h2>{{ user.name }}</h2>
+
+                <p>{{ user.email }}</p>
+
+                <span class="role-badge">Customer</span>
+
+            </div>
+
+        </section>
+
+        <section class="profile-card">
+
+            <div class="section-header">
+
+                <div>
+                    <h2>Personal Information</h2>
+                    <p>Update your account information.</p>
+                </div>
+
+                <button
+                    type="button"
+                    class="secondary-button"
+                    [disabled]="isUpdating || isChangingPassword"
+                    (click)="loadProfile()">
+                    Refresh
+                </button>
+
+            </div>
+
+            <form (ngSubmit)="updateProfile()">
+
+                <div class="form-group">
+
+                    <label for="name">Full Name</label>
+
+                    <input
+                        id="name"
+                        type="text"
+                        name="name"
+                        [(ngModel)]="name"
+                        maxlength="100"
+                        autocomplete="name"
+                        [disabled]="isUpdating || isChangingPassword"
+                        required>
+
+                </div>
+
+                <div class="form-group">
+
+                    <label for="email">Email Address</label>
+
+                    <input
+                        id="email"
+                        type="email"
+                        [value]="user.email"
+                        readonly>
+
+                    <small>
+                        Your registered email address cannot be changed here.
+                    </small>
+
+                </div>
+
+                <div class="form-group">
+
+                    <label for="customerId">Customer ID</label>
+
+                    <input
+                        id="customerId"
+                        type="text"
+                        [value]="user.id"
+                        readonly>
+
+                </div>
+
+                @if (profileErrorMessage) {
+
+                    <div class="error-message" role="alert">
+                        {{ profileErrorMessage }}
+                    </div>
+
+                }
+
+                @if (profileSuccessMessage) {
+
+                    <div class="success-message" role="status">
+                        {{ profileSuccessMessage }}
+                    </div>
+
+                }
+
+                <div class="form-actions">
+
+                    <button
+                        type="button"
+                        class="secondary-button"
+                        [disabled]="isUpdating || isChangingPassword"
+                        (click)="resetProfileForm()">
+                        Reset
+                    </button>
+
+                    <button
+                        type="submit"
+                        class="primary-button"
+                        [disabled]="!canUpdateProfile()">
+
+                        {{ isUpdating ? 'Saving...' : 'Save Changes' }}
+
+                    </button>
+
+                </div>
+
+            </form>
+
+        </section>
+
+        <section class="profile-card">
+
+            <div class="section-header">
+
+                <div>
+
+                    <h2>Change Password</h2>
+
+                    <p>Update your password to keep your account secure.</p>
+
+                </div>
+
+            </div>
+
+            <form (ngSubmit)="changePassword()">
+
+                <div class="form-group">
+
+                    <label for="currentPassword">Current Password</label>
+
+                    <div class="password-input">
+
+                        <input
+                            id="currentPassword"
+                            [type]="showCurrentPassword ? 'text' : 'password'"
+                            name="currentPassword"
+                            [(ngModel)]="currentPassword"
+                            autocomplete="current-password"
+                            [disabled]="isChangingPassword || isUpdating"
+                            required>
+
+                        <button
+                            type="button"
+                            [disabled]="isChangingPassword"
+                            [attr.aria-label]="showCurrentPassword
+                                ? 'Hide current password'
+                                : 'Show current password'"
+                            (click)="showCurrentPassword = !showCurrentPassword">
+
+                            {{ showCurrentPassword ? 'Hide' : 'Show' }}
+
+                        </button>
+
+                    </div>
+
+                </div>
+
+                <div class="form-group">
+
+                    <label for="newPassword">New Password</label>
+
+                    <div class="password-input">
+
+                        <input
+                            id="newPassword"
+                            [type]="showNewPassword ? 'text' : 'password'"
+                            name="newPassword"
+                            [(ngModel)]="newPassword"
+                            autocomplete="new-password"
+                            [disabled]="isChangingPassword || isUpdating"
+                            required>
+
+                        <button
+                            type="button"
+                            [disabled]="isChangingPassword"
+                            [attr.aria-label]="showNewPassword
+                                ? 'Hide new password'
+                                : 'Show new password'"
+                            (click)="showNewPassword = !showNewPassword">
+
+                            {{ showNewPassword ? 'Hide' : 'Show' }}
+
+                        </button>
+
+                    </div>
+
+                </div>
+
+                <div class="form-group">
+
+                    <label for="confirmPassword">Confirm New Password</label>
+
+                    <div class="password-input">
+
+                        <input
+                            id="confirmPassword"
+                            [type]="showConfirmPassword ? 'text' : 'password'"
+                            name="confirmPassword"
+                            [(ngModel)]="confirmPassword"
+                            autocomplete="new-password"
+                            [disabled]="isChangingPassword || isUpdating"
+                            required>
+
+                        <button
+                            type="button"
+                            [disabled]="isChangingPassword"
+                            [attr.aria-label]="showConfirmPassword
+                                ? 'Hide confirmation password'
+                                : 'Show confirmation password'"
+                            (click)="showConfirmPassword = !showConfirmPassword">
+
+                            {{ showConfirmPassword ? 'Hide' : 'Show' }}
+
+                        </button>
+
+                    </div>
+
+                </div>
+
+                @if (confirmPassword && newPassword !== confirmPassword) {
+
+                    <p class="validation-message">
+                        Passwords do not match.
+                    </p>
+
+                }
+
+                <div class="security-notice">
+
+                    After successfully changing your password,
+                    you will need to log in again using your new password.
+
+                </div>
+
+                @if (passwordErrorMessage) {
+
+                    <div class="error-message" role="alert">
+                        {{ passwordErrorMessage }}
+                    </div>
+
+                }
+
+                <div class="form-actions">
+
+                    <button
+                        type="button"
+                        class="secondary-button"
+                        [disabled]="isChangingPassword"
+                        (click)="clearPasswordFields()">
+                        Clear
+                    </button>
+
+                    <button
+                        type="submit"
+                        class="primary-button"
+                        [disabled]="!canChangePassword()">
+
+                        {{ isChangingPassword
+                            ? 'Changing Password...'
+                            : 'Change Password' }}
+
+                    </button>
+
+                </div>
+
+            </form>
+
+        </section>
+
+    }
+
+</main>

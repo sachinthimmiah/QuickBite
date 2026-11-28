@@ -1,0 +1,68 @@
+spring:
+  application:
+    name: order-service
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/quickbite_orders
+    username: postgres
+    password: ${POSTGRES_PASSWORD}
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: false
+
+  # Kafka configuration
+  kafka:
+    bootstrap-servers: localhost:9092
+
+    # Kafka Producer - sends order events
+    # Key -> String, Value -> JSON
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
+
+    # Kafka Consumer - receives payment success events
+    consumer:
+      group-id: quickbite-order-payment-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+
+      # Handles deserialization failures without crashing the consumer
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+
+      properties:
+        # Delegate actual JSON deserialization
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
+
+        # Payment event configuration
+        spring.json.value.default.type: com.quickbite.order.entity.PaymentSucceededEvent
+        spring.json.trusted.packages: com.quickbite.order.entity
+        spring.json.use.type.headers: false
+
+# Order Service port
+server:
+  port: 8083
+
+# Restaurant Service URL
+restaurant:
+  service:
+    url: http://localhost:8082
+
+# Inventory Service URL - Saga Orchestration
+inventory:
+  service:
+    url: http://localhost:8085
+
+# Payment Service URL - Saga Payment Timeout
+payment:
+  service:
+    url: http://localhost:8086
+
+# Internal service-to-service auth key
+quickbite:
+  internal:
+    api-key: ${INTERNAL_API_KEY}

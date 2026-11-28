@@ -1,0 +1,191 @@
+name: quickbite
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
+    ports:
+    - 127.0.0.1:5433:5432
+    volumes:
+    - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - pg_isready -U postgres
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+  redis:
+    image: redis:7
+    ports:
+    - 127.0.0.1:6379:6379
+    volumes:
+    - redis-data:/data
+    healthcheck:
+      test:
+      - CMD
+      - redis-cli
+      - ping
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+  kafka:
+    image: apache/kafka:4.1.0
+    ports:
+    - 127.0.0.1:9092:9092
+    volumes:
+    - kafka-data:/var/lib/kafka/data
+    environment:
+      KAFKA_NODE_ID: '1'
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:29092,PLAINTEXT_HOST://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: '1'
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: '1'
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: '1'
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+    healthcheck:
+      test:
+      - CMD
+      - /opt/kafka/bin/kafka-topics.sh
+      - --bootstrap-server
+      - localhost:29092
+      - --list
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 20s
+    restart: unless-stopped
+  api-gateway:
+    image: quickbite-api-gateway:2.0
+    environment:
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?required}
+      GATEWAY_IDENTITY_SECRET: ${GATEWAY_IDENTITY_SECRET:?required}
+      JWT_SECRET: ${JWT_SECRET:?required}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_APPLICATION_JSON: '{"spring":{"cloud":{"gateway":{"server":{"webflux":{"routes":[{"id":"user-login-rate-limit","uri":"http://user-service:8081","predicates":["Path=/api/users/login","Method=POST"],"filters":[{"name":"RequestRateLimiter","args":{"key-resolver":"#{@ipKeyResolver}","redis-rate-limiter.replenishRate":2,"redis-rate-limiter.burstCapacity":5}},{"name":"CircuitBreaker","args":{"name":"userServiceCircuitBreaker","fallbackUri":"forward:/fallback/user"}}]},{"id":"user-registration-rate-limit","uri":"http://user-service:8081","predicates":["Path=/api/users/register","Method=POST"],"filters":[{"name":"RequestRateLimiter","args":{"key-resolver":"#{@ipKeyResolver}","redis-rate-limiter.replenishRate":1,"redis-rate-limiter.burstCapacity":3}},{"name":"CircuitBreaker","args":{"name":"userServiceCircuitBreaker","fallbackUri":"forward:/fallback/user"}}]},{"id":"user-forgot-password-rate-limit","uri":"http://user-service:8081","predicates":["Path=/api/users/forgot-pass","Method=POST"],"filters":[{"name":"RequestRateLimiter","args":{"key-resolver":"#{@ipKeyResolver}","redis-rate-limiter.replenishRate":1,"redis-rate-limiter.burstCapacity":2}},{"name":"CircuitBreaker","args":{"name":"forgotPasswordCircuitBreaker","fallbackUri":"forward:/fallback/user"}}]},{"id":"user-api-rate-limit","uri":"http://user-service:8081","predicates":["Path=/api/users/**"],"filters":[{"name":"RequestRateLimiter","args":{"key-resolver":"#{@ipKeyResolver}","redis-rate-limiter.replenishRate":5,"redis-rate-limiter.burstCapacity":10}},{"name":"CircuitBreaker","args":{"name":"userServiceCircuitBreaker","fallbackUri":"forward:/fallback/user"}}]},{"id":"restaurant-api-rate-limit","uri":"http://restaurant-service:8082","predicates":["Path=/api/restaurants/**,/api/menu-items/**"],"filters":[{"name":"RequestRateLimiter","args":{"key-resolver":"#{@ipKeyResolver}","redis-rate-limiter.replenishRate":10,"redis-rate-limiter.burstCapacity":20}},{"name":"CircuitBreaker","args":{"name":"restaurantServiceCircuitBreaker","fallbackUri":"forward:/fallback/restaurant"}}]},{"id":"order-api-rate-limit","uri":"http://order-service:8083","predicates":["Path=/api/orders/**"],"filters":[{"name":"RequestRateLimiter","args":{"key-resolver":"#{@ipKeyResolver}","redis-rate-limiter.replenishRate":5,"redis-rate-limiter.burstCapacity":10}},{"name":"CircuitBreaker","args":{"name":"orderServiceCircuitBreaker","fallbackUri":"forward:/fallback/order"}}]},{"id":"notification-api-rate-limit","uri":"http://notification-service:8084","predicates":["Path=/api/dlt/**"],"filters":[{"name":"RequestRateLimiter","args":{"key-resolver":"#{@ipKeyResolver}","redis-rate-limiter.replenishRate":5,"redis-rate-limiter.burstCapacity":10}},{"name":"CircuitBreaker","args":{"name":"notificationServiceCircuitBreaker","fallbackUri":"forward:/fallback/notification"}}]},{"id":"inventory-api-rate-limit","uri":"http://inventory-service:8085","predicates":["Path=/api/inventory/**"],"filters":[{"name":"RequestRateLimiter","args":{"key-resolver":"#{@ipKeyResolver}","redis-rate-limiter.replenishRate":5,"redis-rate-limiter.burstCapacity":10}},{"name":"CircuitBreaker","args":{"name":"inventoryServiceCircuitBreaker","fallbackUri":"forward:/fallback/inventory"}}]},{"id":"payment-api-rate-limit","uri":"http://payment-service:8086","predicates":["Path=/api/payments,/api/payments/**"],"filters":[{"name":"RequestRateLimiter","args":{"key-resolver":"#{@ipKeyResolver}","redis-rate-limiter.replenishRate":5,"redis-rate-limiter.burstCapacity":10}},{"name":"CircuitBreaker","args":{"name":"paymentServiceCircuitBreaker","fallbackUri":"forward:/fallback/payments"}}]}]}}}}},"quickbite":{"user-service":{"base-url":"http://user-service:8081"}}}'
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+    ports:
+    - 127.0.0.1:8080:8080
+  inventory-service:
+    image: quickbite-inventory-service:2.0
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/quickbite_inventory
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?required}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+  notification-service:
+    image: quickbite-notification-service:2.0
+    environment:
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?required}
+      MAIL_APP_PASSWORD: ${NOTIFICATION_MAIL_APP_PASSWORD:?required}
+      MAIL_USERNAME: ${NOTIFICATION_MAIL_USERNAME:?required}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/quickbite_notifications
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?required}
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      SPRING_APPLICATION_JSON: '{"quickbite":{"user-service":{"base-url":"http://user-service:8081"}}}'
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+  order-service:
+    image: quickbite-order-service:2.0
+    environment:
+      INTERNAL_API_KEY: ${ORDER_PAYMENT_INTERNAL_API_KEY:?required}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/quickbite_orders
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?required}
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      SPRING_APPLICATION_JSON: '{"restaurant":{"service":{"url":"http://restaurant-service:8082"}},"inventory":{"service":{"url":"http://inventory-service:8085"}},"payment":{"service":{"url":"http://payment-service:8086"}}}'
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+  payment-service:
+    image: quickbite-payment-service:2.0
+    environment:
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:?required}
+      INTERNAL_API_KEY: ${ORDER_PAYMENT_INTERNAL_API_KEY:?required}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:?required}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:?required}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/quickbite_payments
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?required}
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      SPRING_APPLICATION_JSON: '{"quickbite":{"order-service":{"base-url":"http://order-service:8083"}}}'
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+  restaurant-service:
+    image: quickbite-restaurant-service:2.0
+    environment:
+      GATEWAY_IDENTITY_SECRET: ${GATEWAY_IDENTITY_SECRET:?required}
+      SUPABASE_BUCKET: ${SUPABASE_BUCKET:?required}
+      SUPABASE_URL: ${SUPABASE_URL:?required}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?required}
+      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:?required}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/quickbite_restaurants
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?required}
+      SPRING_APPLICATION_JSON: '{"quickbite":{"user-service":{"base-url":"http://user-service:8081"}}}'
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+  user-service:
+    image: quickbite-user-service:2.0
+    environment:
+      MAIL_APP_PASSWORD: ${USER_MAIL_APP_PASSWORD:?required}
+      MAIL_USERNAME: ${USER_MAIL_USERNAME:?required}
+      JWT_SECRET: ${JWT_SECRET:?required}
+      QUICKBITE_FRONTEND_URL: ${QUICKBITE_FRONTEND_URL:-http://localhost:4200}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?required}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/quickbite_users
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?required}
+      SPRING_DATA_REDIS_HOST: redis
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+  frontend:
+    image: quickbite-frontend:2.0
+    ports:
+    - 127.0.0.1:4200:80
+    depends_on:
+    - api-gateway
+    restart: unless-stopped
+volumes:
+  postgres-data:
+    external: true
+    name: quickbite-postgres-data
+  kafka-data:
+    external: true
+    name: 7ccd36a78f42e11490975b2889ea02350e96a600d1802e089b3b582141ce9076
+  redis-data:
+    external: true
+    name: d6e4c79a7e3c5c9d198088ffb7915be809a9a46d017fc6e9a9dbdd73d9cb82b1

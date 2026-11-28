@@ -1,0 +1,104 @@
+# QuickBite – User Service
+
+A RESTful User Service built with Java and Spring Boot for the QuickBite food-ordering application. It manages user registration, authentication, profiles, password recovery, and access control.
+
+## Features
+
+- User registration and login
+- Password hashing using BCrypt
+- JWT-based authentication
+- Role-based access control (USER and ADMIN)
+- User profile retrieval and updates
+- Password change and password reset via email
+- JWT invalidation on logout and password changes
+- Redis-backed login rate limiting by email and IP address
+- Centralized exception handling
+- PostgreSQL persistence
+
+## Tech Stack
+
+- **Language:** Java 21
+- **Framework:** Spring Boot
+- **Security:** Spring Security, JWT, BCrypt
+- **Database:** PostgreSQL
+- **Caching and rate limiting:** Redis
+- **Email:** Spring Boot Mail / Gmail SMTP
+- **API testing:** Postman
+- **Build tool:** Maven
+
+## Prerequisites
+
+- Java 21
+- PostgreSQL
+- Redis
+- Maven (or the project's Maven Wrapper)
+- Postman
+
+## Configuration
+
+Configure the database, Redis connection, mail settings, JWT secret, and server port in `application.yml`.
+
+Keep sensitive values outside the source code using environment variables. Configure the following variables in your run configuration or deployment environment:
+
+- `MAIL_USERNAME`
+- `MAIL_APP_PASSWORD`
+- `JWT_SECRET`
+
+Use the variable names referenced in your actual `application.yml`. Never commit real passwords, tokens, or secret keys to version control.
+
+## Running the Service
+
+1. Start PostgreSQL and Redis.
+2. Create the `quickbite_users` database.
+3. Configure the required environment variables.
+4. Run the application from your IDE or use the Maven Wrapper:
+
+   ```bash
+   ./mvnw spring-boot:run
+   ```
+
+   On Windows:
+
+   ```bat
+   mvnw.cmd spring-boot:run
+   ```
+
+The service is configured to run on port `8081`.
+
+## API Endpoints
+
+Base URL: `http://localhost:8081/api/users`
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | `/register` | Register a user |
+| POST | `/login` | Authenticate a user |
+| GET | `/getuser` | Retrieve the authenticated user's profile |
+| GET | `/{id}` | Retrieve a user by ID, subject to authorization |
+| PUT | `/update` | Update the user's profile |
+| PUT | `/pass` | Change password |
+| POST | `/forgot-pass` | Request a password-reset email |
+| POST | `/reset-pass` | Reset password |
+| POST | `/logout` | Invalidate the current token |
+| GET | `/admin/test` | Test an ADMIN-only endpoint |
+
+Protected endpoints require the authentication mechanism configured by the application. Use Postman to test the requests and responses.
+
+## Security
+
+- Passwords are hashed before storage.
+- JWTs authenticate requests to protected endpoints.
+- Role-based authorization restricts administrative operations.
+- Redis stores login-failure counters with configured expiration windows.
+- The login rate limits are configurable through `application.yml`.
+- Tokens are invalidated through the application's logout and password-change flows.
+
+## Testing
+
+API functionality has been manually tested using Postman, including registration, authentication, protected endpoints, password recovery, and email/IP-based login rate limiting.
+
+Automated unit and integration tests can be added as a future improvement.
+
+## Project Status
+
+The core User Service functionality has been implemented and manually tested. Further improvements may include automated testing, containerization, and production deployment hardening.

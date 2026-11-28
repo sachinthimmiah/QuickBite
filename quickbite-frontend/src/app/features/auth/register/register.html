@@ -1,0 +1,65 @@
+
+
+<div class="regiter-component">
+
+<h1>QuickBite</h1>
+
+<h2>Create Account</h2>
+
+
+<form (ngSubmit)="register()"> 
+
+
+
+    <label for="name">Full Name</label>
+
+    <input type="text" id="name" name="name"  placeholder="Enter your name" [(ngModel)]="name" required>
+
+
+     <label for="email">Email</label>
+
+    <input type="email" id="email" name="email"  placeholder="Enter your email" [(ngModel)]="email" required>
+
+
+      <label for="password">Password</label>
+
+    <input type="password" id="password" name="password"  placeholder="Enter your password" [(ngModel)]="password" required>
+
+
+      <label for="confirmPassword">Confirm Password</label>
+
+    <input type="password" id="confirmPassword" name="confirmPassword"  placeholder="Confirm your password" [(ngModel)]="confirmPassword" required>
+
+
+  @if(errorMessage){
+    <p class="error-message">{{ errorMessage }}</p>
+  }
+
+
+
+     <button type="submit" [disabled]="isloading">
+
+
+
+      @if(isloading){
+        <span class="spinner"></span> Registering...
+      } @else {
+        Register
+      }
+
+
+
+
+
+
+
+     </button>
+
+
+
+</form>
+
+<p class = "login-link"> Already have an account? <a routerLink="/login">Login</a></p>
+
+
+</div>

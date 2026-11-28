@@ -1,0 +1,251 @@
+# QuickBite – Circuit Breaker Pattern (API Gateway)
+
+## 1. What is a Circuit Breaker?
+
+The Circuit Breaker is a **design pattern used in microservices architecture** to prevent repeated requests to a failing or unavailable service.
+
+When one microservice becomes unavailable, the API Gateway can stop forwarding requests to that service temporarily and return a fallback response.
+
+### Why do we need it?
+
+- Prevents repeated requests to an unavailable service.
+- Avoids unnecessary network calls.
+- Helps prevent cascading failures across microservices.
+- Gives a failing service time to recover.
+- Improves application resilience and fault tolerance.
+
+## 2. Circuit Breaker States
+
+Resilience4j supports three main Circuit Breaker states.
+
+### A. CLOSED
+
+- Normal operating state.
+- Requests are allowed to reach the microservice.
+- Circuit Breaker monitors successful and failed requests.
+- If the failure rate reaches the configured threshold, it transitions to OPEN.
+
+### B. OPEN
+
+- Circuit Breaker stops allowing requests to reach the failing microservice.
+- Requests are rejected by the Circuit Breaker.
+- The configured fallback is executed.
+- It remains OPEN for the configured waiting duration.
+
+### C. HALF_OPEN
+
+- After the waiting duration, the Circuit Breaker allows a limited number of test requests.
+- If the permitted requests succeed, it transitions to CLOSED.
+- If the failure threshold is exceeded, it transitions back to OPEN.
+
+### State transition flow
+
+CLOSED → OPEN → HALF_OPEN → CLOSED
+
+If recovery fails:
+
+HALF_OPEN → OPEN
+
+## 3. Technologies Used in QuickBite
+
+- Java 21
+- Spring Boot
+- Spring Cloud Gateway (WebFlux)
+- Spring Cloud Circuit Breaker
+- Resilience4j
+- Maven
+- Microservices architecture
+
+## 4. Maven Dependency
+
+We added the following dependency to the API Gateway's `pom.xml`:
+
+```xml
+<dependency>
+    <groupId>org.springframework.cloud</groupId>
+    <artifactId>spring-cloud-starter-circuitbreaker-reactor-resilience4j</artifactId>
+</dependency>
+```
+
+This integrates Resilience4j with Spring Cloud Circuit Breaker for reactive applications.
+
+## 5. Circuit Breaker Configuration
+
+We configured four Circuit Breakers in the API Gateway's `application.yml`.
+
+| Configuration | Value | Purpose |
+|---|---:|---|
+| Sliding window type | COUNT_BASED | Counts requests |
+| Sliding window size | 10 | Monitors the latest 10 calls |
+| Minimum number of calls | 5 | Minimum calls before calculating failure rate |
+| Failure rate threshold | 50% | Opens circuit when failure rate reaches threshold |
+| Wait duration in OPEN state | 10 seconds | Time before moving to HALF_OPEN |
+| Permitted calls in HALF_OPEN | 3 | Allows 3 recovery test calls |
+| Automatic transition | true | Automatically moves OPEN to HALF_OPEN |
+
+### Example YAML
+
+```yaml
+resilience4j:
+  circuitbreaker:
+    instances:
+      userServiceCircuitBreaker:
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+        permittedNumberOfCallsInHalfOpenState: 3
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+```
+
+The same configuration was applied to the other three services.
+
+## 6. Circuit Breakers in QuickBite
+
+| Microservice | Port | Circuit Breaker Name |
+|---|---:|---|
+| User Service | 8081 | userServiceCircuitBreaker |
+| Restaurant Service | 8082 | restaurantServiceCircuitBreaker |
+| Order Service | 8083 | orderServiceCircuitBreaker |
+| Notification Service | 8084 | notificationServiceCircuitBreaker |
+
+Each Gateway route has its own Circuit Breaker.
+
+## 7. Gateway Route Integration
+
+Example configuration:
+
+```yaml
+filters:
+  - name: CircuitBreaker
+    args:
+      name: userServiceCircuitBreaker
+      fallbackUri: forward:/fallback/user
+```
+
+Explanation:
+
+- `name`: Identifies the Circuit Breaker instance.
+- `fallbackUri`: Specifies the internal Gateway endpoint to handle fallback responses.
+- `forward:`: Forwards the request internally to the fallback controller rather than making an external HTTP request.
+
+## 8. FallbackController
+
+We created a Java class named `FallbackController.java` in:
+
+`api-gateway/src/main/java/com/quickbite/gateway/controller/`
+
+It contains fallback endpoints for all four microservices:
+
+- `/fallback/user`
+- `/fallback/restaurant`
+- `/fallback/order`
+- `/fallback/notification`
+
+//we used Spring Cloud Gateway's CircuitBreaker filter, integrated with Spring Cloud Circuit Breaker and Resilience4j.
+
+These endpoints return HTTP **503 Service Unavailable** with an appropriate JSON response.
+
+Example fallback response:
+
+```json
+{
+  "message": "User Service is currently unavailable. Please try again later."
+}
+```
+
+The fallback response lets the client know that the service is temporarily unavailable instead of leaving it without a meaningful response.
+
+## 9. How We Tested Circuit Breakers
+
+We performed end-to-end testing through the API Gateway.
+
+### Test 1: Service failure
+
+1. Stop the target microservice.
+2. Send five requests through the API Gateway.
+3. Gateway receives connection-refused errors.
+4. Resilience4j calculates a 100% failure rate.
+5. Circuit Breaker transitions from CLOSED to OPEN.
+6. Further requests are rejected by the OPEN circuit.
+
+### Test 2: Recovery
+
+1. Wait for 10 seconds.
+2. Circuit Breaker automatically transitions from OPEN to HALF_OPEN.
+3. Restart the microservice.
+4. Send three requests through the Gateway.
+5. All three requests succeed.
+6. Circuit Breaker transitions from HALF_OPEN to CLOSED.
+
+### Actual verification results
+
+| Service | Failure test | Recovery test | Result |
+|---|---|---|---|
+| User | 100% failures | 3 successful requests | Verified |
+| Restaurant | 100% failures | 3 successful requests | Verified |
+| Order | 100% failures | 3 successful requests | Verified |
+| Notification | 100% failures | 3 successful requests | Verified |
+
+All four Circuit Breakers were successfully tested.
+
+## 10. Did We Write the Circuit Breaker Algorithm?
+
+No. We used the existing Resilience4j library.
+
+Our implementation involved:
+
+1. Adding the Resilience4j Maven dependency.
+2. Configuring Circuit Breaker instances in `application.yml`.
+3. Integrating Circuit Breakers into Spring Cloud Gateway routes.
+4. Creating our own Java `FallbackController`.
+5. Testing failure detection, state transitions and service recovery.
+
+Resilience4j internally manages failure counting, state transitions and permitted calls.
+
+This is the standard approach in Spring Boot microservice applications. Developers generally use established libraries rather than implementing the complete Circuit Breaker algorithm from scratch.
+
+## 11. Circuit Breaker vs Retry vs Rate Limiting
+
+| Pattern | Purpose |
+|---|---|
+| Circuit Breaker | Stops requests to an unhealthy service |
+| Retry | Attempts a failed operation again |
+| Rate Limiting | Restricts the number of requests a client can make |
+
+These patterns solve different problems and can work together.
+
+## 12. Interview Explanation
+
+**Question: How did you implement the Circuit Breaker pattern in your QuickBite project?**
+
+Answer:
+
+"In my QuickBite microservices project, I implemented the Circuit Breaker pattern at the API Gateway using Spring Cloud Gateway and Resilience4j.
+
+I configured separate Circuit Breaker instances for User, Restaurant, Order and Notification Services.
+
+I configured a count-based sliding window, a minimum of five calls, a 50% failure threshold, a 10-second OPEN state duration and three permitted calls in HALF_OPEN state.
+
+I also implemented a FallbackController to return meaningful HTTP 503 responses when a downstream service becomes unavailable.
+
+I tested the implementation by stopping each microservice, sending requests through the Gateway, verifying the CLOSED-to-OPEN transition, and then restarting the service to verify recovery from HALF_OPEN to CLOSED.
+
+This helped improve fault tolerance and prevent repeated calls to unavailable services."
+
+## 13. Important Learning Points
+
+- Circuit Breaker is a design pattern, not a Java keyword or built-in Spring annotation.
+- Resilience4j provides the actual Circuit Breaker implementation.
+- Spring Cloud Gateway integrates the Circuit Breaker into Gateway routes.
+- `application.yml` controls the Circuit Breaker configuration.
+- FallbackController contains our own application code.
+- Circuit Breaker and Rate Limiting are different patterns.
+- A successful end-to-end test verifies that the configured Circuit Breaker works.
+
+How is failure rate calculated?
+Formula:
+ FAILURE RATE  = FAILED CALLS/TOTAL CALLLS * 100;
+
+**Project status:** All four QuickBite API Gateway Circuit Breakers successfully verified.

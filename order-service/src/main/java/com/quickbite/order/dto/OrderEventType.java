@@ -1,0 +1,15 @@
+package com.quickbite.order.dto;
+
+public enum OrderEventType {
+	
+	    ORDER_CREATED,
+	    ORDER_CONFIRMED,
+	    ORDER_REJECTED,
+	    ORDER_CANCELLED,
+	    ORDER_PREPARING,
+	    ORDER_READY_FOR_PICKUP,
+	    ORDER_PICKED_UP,
+	    ORDER_OUT_FOR_DELIVERY,
+	    ORDER_DELIVERED,
+	    ORDER_STATUS_UPDATED
+}

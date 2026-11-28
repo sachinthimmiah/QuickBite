@@ -1,0 +1,276 @@
+<main class="cart-container">
+
+    <button type="button"
+            class="back-button"
+            routerLink="/customer/dashboard">
+        ← Back to Dashboard
+    </button>
+
+    <h1>Your Cart</h1>
+
+    @if (isValidatingCart) {
+    <div class="cart-validation-loading" role="status">
+        <span class="validation-spinner"></span>
+        <span>Validating your cart. Please wait...</span>
+    </div>
+}
+
+
+@if (isCartValid()) {
+    <div class="cart-validation-success" role="status">
+        <span>✓</span>
+        <span>All cart items are verified and available.</span>
+    </div>
+}
+    @if (cartErrorMessage) {
+
+    <p class="cart-error-message" role="alert">
+        {{ cartErrorMessage }}
+    </p>
+
+}
+@if (cartValidationMessage) {
+  <p class="cart-error-message" role="alert">
+    {{ cartValidationMessage }}
+  </p>
+
+  @if (cart && !isValidatingCart && priceChanges.length === 0) {
+    <button
+      type="button"
+      class="retry-validation-button"
+      (click)="retryValidation()"
+    >
+      Retry Validation
+    </button>
+  }
+}
+
+@if (cart && priceChanges.length > 0) {
+  <section class="price-change-section">
+    <h3>Item Price Changes</h3>
+
+    @for (item of priceChanges; track item.menuItemId) {
+      <div class="price-change-item">
+        <span>{{ item.name }}</span>
+
+        <div class="price-change-values">
+          <span class="old-price">
+            ₹{{ item.oldPrice.toFixed(2) }}
+          </span>
+
+          <span>→</span>
+
+          <span class="new-price">
+            ₹{{ item.newPrice.toFixed(2) }}
+          </span>
+        </div>
+      </div>
+    }
+
+    <button
+  type="button"
+  class="accept-price-button"
+  [disabled]="isValidatingCart"
+  (click)="acceptPriceChanges()"
+>
+  Accept Updated Prices
+</button>
+  </section>
+}
+
+    @if (cart) {
+
+        <section class="cart-items-section">
+
+            <div class="cart-section-header">
+
+    <h2>{{ cart.restaurantName }}</h2>
+
+   <button type="button"
+        class="clear-cart-button"
+        [disabled]="isValidatingCart"
+        (click)="openClearCartDialog()">
+    Clear Cart
+</button>
+
+</div>
+
+            @for (item of cart.items; track item.menuItemId) {
+
+                <div class="cart-item">
+
+                    <div class="cart-item-info">
+
+                        <h3>{{ item.name }}</h3>
+
+                        <p>₹{{ item.price.toFixed(2) }} per item</p>
+
+                         <div class="quantity-control">
+
+  <button type="button"
+        class="quantity-button"
+        [disabled]="isValidatingCart"
+        [attr.aria-label]="'Decrease quantity of ' + item.name"
+        (click)="decreaseQuantity(item.menuItemId)">
+    −
+</button>
+
+    <span class="quantity-value">
+        {{ item.quantity }}
+    </span>
+
+   <button type="button"
+        class="quantity-button"
+        [disabled]="isValidatingCart"
+        [attr.aria-label]="'Increase quantity of ' + item.name"
+        (click)="increaseQuantity(item.menuItemId)">
+    +
+</button>
+
+</div>
+
+                        @if (item.foodType === 'VEG') {
+                            <span class="food-badge veg">● VEG</span>
+                        }
+                        @else if (item.foodType === 'NONVEG') {
+                            <span class="food-badge nonveg">● NON-VEG</span>
+                        }
+
+                        <div class="cart-item-actions">
+<button type="button"
+        class="remove-item-button"
+        [disabled]="isValidatingCart"
+        [attr.aria-label]="'Remove ' + item.name + ' from cart'"
+        (click)="removeItem(item.menuItemId)">
+    Remove
+</button>
+
+</div>
+                    </div>
+
+                    <div class="cart-item-price">
+                        ₹{{ (item.price * item.quantity).toFixed(2) }}
+                    </div>
+
+                </div>
+
+            }
+
+        </section>
+
+       <section class="order-summary">
+
+    <h2>Order Summary</h2>
+
+    <div class="summary-row">
+        <span>Total Items</span>
+        <span>{{ getTotalQuantity() }}</span>
+    </div>
+
+    <div class="summary-row">
+        <span>Item Total</span>
+        <span>₹{{ getTotalAmount().toFixed(2) }}</span>
+    </div>
+
+    <div class="summary-row subtotal">
+        <span>Grand Total</span>
+        <span>₹{{ getTotalAmount().toFixed(2) }}</span>
+    </div>
+
+   <button type="button"
+        class="checkout-button"
+        [disabled]="!isCartValid() || isCheckoutRequested"
+        (click)="proceedToCheckout()">
+    Proceed to Checkout
+</button>
+
+</section>
+
+    }
+    
+@else {
+
+    <section class="empty-cart">
+
+        <svg class="empty-cart-icon"
+             xmlns="http://www.w3.org/2000/svg"
+             width="80"
+             height="80"
+             viewBox="0 0 24 24"
+             fill="none"
+             stroke="currentColor"
+             stroke-width="1.5"
+             stroke-linecap="round"
+             stroke-linejoin="round"
+             aria-hidden="true">
+
+            <circle cx="9" cy="21" r="1"></circle>
+            <circle cx="20" cy="21" r="1"></circle>
+            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+
+        </svg>
+
+        <h2>Your cart is empty</h2>
+
+        <p>Add your favourite food from available restaurants.</p>
+
+        <button type="button"
+                class="browse-restaurants-button"
+                routerLink="/customer/dashboard">
+            Browse Restaurants
+        </button>
+
+    </section>
+
+}
+
+@if (showClearCartDialog && cart) {
+
+    <div class="clear-cart-overlay">
+
+        <div class="clear-cart-dialog"
+             role="dialog"
+             aria-modal="true"
+             aria-labelledby="clear-cart-title">
+
+            <div class="clear-cart-dialog-header">
+
+                <h2 id="clear-cart-title">Clear your cart?</h2>
+
+                <button type="button"
+                        class="clear-cart-close"
+                        aria-label="Close dialog"
+                        (click)="cancelClearCart()">
+                    ×
+                </button>
+
+            </div>
+
+            <p>Are you sure you want to remove all items from your cart?</p>
+
+            <p class="clear-cart-warning">
+                This action cannot be undone.
+            </p>
+
+            <div class="clear-cart-dialog-actions">
+
+                <button type="button"
+                        class="clear-cart-cancel"
+                        (click)="cancelClearCart()">
+                    Cancel
+                </button>
+
+                <button type="button"
+                        class="clear-cart-confirm"
+                        (click)="confirmClearCart()">
+                    Clear Cart
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+
+}
+</main>

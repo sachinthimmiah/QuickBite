@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <title>QuickBite Payment Test</title>
+    </head>
+    <body>
+        <h2>QuickBite - Razorpay Test Payment</h2>
+        <p>Order ID: 42</p>
+        <p>Amount: ₹200.00</p>
+        <button id="payButton">Pay ₹200</button>
+        <pre id="result"></pre>
+        <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+        <script>
+        const options = {
+            key: "rzp_test_TzembdLNJjt1wU",
+            amount: 20000,
+            currency: "INR",
+            name: "QuickBite",
+           description: "Chicken Biryani - Order 42",
+           order_id: "order_U2X69j8bH4vW4p",
+
+            handler: function(response) {
+                const paymentDetails = {
+                    razorpayOrderId: response.razorpay_order_id,
+                    razorpayPaymentId: response.razorpay_payment_id,
+                    razorpaySignature: response.razorpay_signature
+                };
+
+                document.getElementById("result").textContent =
+                    JSON.stringify(paymentDetails, null, 2);
+
+                console.log("Test payment completed");
+            },
+
+            theme: {
+                color: "#3399cc"
+            }
+        };
+
+        document.getElementById("payButton").onclick = function() {
+            const razorpay = new Razorpay(options);
+            razorpay.open();
+        };
+        </script>
+    </body>
+</html>

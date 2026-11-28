@@ -1,0 +1,360 @@
+
+<main class="restaurant-details-container">
+
+    <button type="button"
+            class="back-button"
+            routerLink="/customer/dashboard">
+        ← Back to Dashboard
+    </button>
+
+    @if (isloading) {
+        <p class="loading-message">Loading restaurant details...</p>
+    }
+    @else if (errorMessage) {
+
+        <div class="error-container">
+
+            <p class="error-message">{{ errorMessage }}</p>
+
+            @if (canRetry) {
+                <button type="button"
+                        class="retry-button"
+                        (click)="loadRestaurant()"
+                        [disabled]="isloading">
+                    Retry
+                </button>
+            }
+
+        </div>
+
+    }
+    @else if (restaurant) {
+
+        <section class="restaurant-header">
+
+            @if (restaurantImageUrl) {
+                <img class="restaurant-image"
+                     [src]="restaurantImageUrl"
+                     [alt]="restaurant.name"
+                     (error)="handleImageError()">
+            }
+            @else {
+                <div class="restaurant-image-placeholder">
+                    No image available
+                </div>
+            }
+
+            <div class="restaurant-info">
+
+                <h1>{{ restaurant.name }}</h1>
+
+                <p class="restaurant-address">
+                    {{ restaurant.address }}
+                </p>
+
+                <p class="restaurant-description">
+                    {{ restaurant.discription || 'Description not available' }}
+                </p>
+
+                <p class="restaurant-category">
+                    {{ restaurant.category || 'General' }}
+                </p>
+
+                <div class="restaurant-badges">
+
+                    @if (restaurant.foodType === 'VEG') {
+                        <span class="food-badge veg">● VEG</span>
+                    }
+                    @else if (restaurant.foodType === 'NONVEG') {
+                        <span class="food-badge nonveg">● NON-VEG</span>
+                    }
+                    @else {
+                        <span class="food-badge unknown">
+                            Not specified
+                        </span>
+                    }
+
+                    @if (restaurant.available) {
+                        <span class="availability-badge available">
+                            Available
+                        </span>
+                    }
+                    @else {
+                        <span class="availability-badge unavailable">
+                            Currently unavailable
+                        </span>
+                    }
+
+                </div>
+
+            </div>
+
+        </section>
+
+        @if (restaurant.available) {
+
+            <section class="menu-section">
+
+                <h2>Available Menu Items</h2>
+
+                @if (cartSuccessMessage) {
+                    <p class="cart-success-message" role="status">
+                        {{ cartSuccessMessage }}
+                    </p>
+                }
+
+                @if (cartErrorMessage) {
+                    <p class="cart-error-message" role="alert">
+                        {{ cartErrorMessage }}
+                    </p>
+                }
+
+                <div class="menu-filter-container">
+
+                    <button type="button"
+                            [class.active]="selectedFoodType === 'ALL'"
+                            [disabled]="isMenuLoading"
+                            (click)="filterMenuItems('ALL')">
+                        All Items
+                    </button>
+
+                    <button type="button"
+                            [class.active]="selectedFoodType === 'VEG'"
+                            [disabled]="isMenuLoading"
+                            (click)="filterMenuItems('VEG')">
+                        ● VEG
+                    </button>
+
+                    <button type="button"
+                            [class.active]="selectedFoodType === 'NONVEG'"
+                            [disabled]="isMenuLoading"
+                            (click)="filterMenuItems('NONVEG')">
+                        ● NON-VEG
+                    </button>
+
+                </div>
+
+                @if (isMenuLoading) {
+
+                    <p class="loading-message">
+                        Loading menu items...
+                    </p>
+
+                }
+                @else if (menuErrorMessage) {
+
+                    <div class="error-container">
+
+                        <p class="error-message">
+                            {{ menuErrorMessage }}
+                        </p>
+
+                        @if (canRetryMenu) {
+                            <button type="button"
+                                    class="retry-button"
+                                    (click)="loadMenuItems()"
+                                    [disabled]="isMenuLoading">
+                                Retry
+                            </button>
+                        }
+
+                    </div>
+
+                }
+                @else if (menuItems.length === 0) {
+
+                    <p class="empty-menu-message">
+                        No menu items available.
+                    </p>
+
+                }
+                @else {
+
+                    <div class="menu-grid">
+
+                        @for (item of menuItems; track item.id) {
+
+                            <div class="menu-card">
+
+                                @if (item.imageUrl) {
+
+                                    <img class="menu-image"
+                                         [src]="item.imageUrl"
+                                         [alt]="item.name"
+                                         loading="lazy"
+                                         (error)="handleMenuImageError(item)">
+
+                                }
+                                @else {
+
+                                    <div class="menu-image-placeholder">
+                                        No image available
+                                    </div>
+
+                                }
+
+                                <h3>{{ item.name }}</h3>
+
+                                <p class="menu-price">
+                                    ₹{{ item.price }}
+                                </p>
+
+                                @if (item.foodType === 'VEG') {
+                                    <span class="food-badge veg">● VEG</span>
+                                }
+                                @else if (item.foodType === 'NONVEG') {
+                                    <span class="food-badge nonveg">● NON-VEG</span>
+                                }
+                                @else {
+                                    <span class="food-badge unknown">
+                                        Not specified
+                                    </span>
+                                }
+
+                                @if (getItemQuantity(item.id) > 0) {
+
+                                    <div class="quantity-control">
+
+                                        <button type="button"
+                                                class="quantity-button"
+                                                (click)="decreaseQuantity(item)">
+                                            −
+                                        </button>
+
+                                        <span class="quantity-value">
+                                            {{ getItemQuantity(item.id) }}
+                                        </span>
+
+                                        <button type="button"
+                                                class="quantity-button"
+                                                [disabled]="!item.available"
+                                                (click)="increaseQuantity(item)">
+                                            +
+                                        </button>
+
+                                    </div>
+
+                                }
+                                @else {
+
+                                    <button type="button"
+                                            class="add-to-cart-button"
+                                            [disabled]="!item.available"
+                                            (click)="addToCart(item)">
+                                        ADD +
+                                    </button>
+
+                                }
+
+                            </div>
+
+                        }
+
+                    </div>
+
+                }
+
+            </section>
+
+        }
+        @else {
+
+            <p class="unavailable-message">
+                This restaurant is currently unavailable for orders.
+            </p>
+
+        }
+
+    }
+
+    @if (getTotalQuantity() > 0) {
+
+        <div class="cart-summary">
+
+            <div class="cart-summary-info">
+
+                <span class="cart-item-count">
+                    {{ getTotalQuantity() }} {{ getTotalQuantity() === 1 ? 'item' : 'items' }}
+                </span>
+
+                <span class="cart-subtotal">
+                    ₹{{ getTotalAmount() }}
+                </span>
+
+                <span class="cart-subtotal-label">
+                    Subtotal
+                </span>
+
+            </div>
+
+            <button type="button"
+                    class="view-cart-button"
+                    routerLink="/customer/cart">
+                View Cart →
+            </button>
+
+        </div>
+
+    }
+
+    @if (showReplaceCartDialog && pendingCartItem) {
+
+        <div class="replace-cart-overlay">
+
+            <div class="replace-cart-dialog"
+                 role="dialog"
+                 aria-modal="true"
+                 aria-labelledby="replace-cart-title">
+
+                <div class="replace-cart-header">
+
+                    <h2 id="replace-cart-title">
+                        Replace existing cart?
+                    </h2>
+
+                    <button type="button"
+                            class="replace-cart-close"
+                            aria-label="Close dialog"
+                            (click)="cancelReplaceCart()">
+                        ×
+                    </button>
+
+                </div>
+
+                <p>
+                    Your cart contains items from
+                    <strong>{{ existingCartRestaurantName }}</strong>.
+                </p>
+
+                <p>
+                    Would you like to clear your existing cart and add items from
+                    <strong>{{ restaurant?.name }}</strong>?
+                </p>
+
+                <p class="replace-cart-warning">
+                    Your existing cart items will be removed.
+                </p>
+
+                <div class="replace-cart-actions">
+
+                    <button type="button"
+                            class="replace-cart-cancel"
+                            (click)="cancelReplaceCart()">
+                        Cancel
+                    </button>
+
+                    <button type="button"
+                            class="replace-cart-confirm"
+                            (click)="confirmReplaceCart()">
+                        Replace Cart
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    }
+
+</main>

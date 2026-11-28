@@ -1,0 +1,195 @@
+# QuickBite – Notification Service Documentation
+
+## 1. Overview
+
+The Notification Service is responsible for processing order events from Kafka and sending email notifications to users.
+
+It communicates with:
+- **Kafka:** Receives order events and handles failed messages through a Dead Letter Topic (DLT).
+- **User Service:** Retrieves user details using an internal REST API.
+- **PostgreSQL:** Stores failed DLT events and their replay status.
+- **Email Service:** Sends email notifications to users.
+
+**Service port:** `8084`
+
+**Database:** `quickbite_notifications`
+
+## 2. Main Components
+
+### OrderEventConsumer
+- Listens to the `quickbite-orders` Kafka topic.
+- Uses consumer group `quickbite-notification-group`.
+- Passes received `OrderEvent` objects to `NotificationService`.
+
+### NotificationService
+- Processes order events.
+- Retrieves user information through `UserClient`.
+- Uses `EmailService` to send email notifications.
+
+### UserClient
+- Uses Spring `RestClient` to communicate with User Service.
+- Calls `GET /api/internal/users/{id}`.
+- Sends the `X-Internal-Api-Key` header for internal API authentication.
+- User Service runs on port `8081`.
+
+### EmailService
+- Uses Spring `MailSender`.
+- Creates an email using `SimpleMailMessage`.
+- Sets the recipient, subject and message body.
+- Sends the email through the configured SMTP server.
+
+## 3. Kafka Configuration
+
+The main Kafka topic is:
+
+`quickbite-orders`
+
+The Dead Letter Topic is:
+
+`quickbite-orders.DLT`
+
+The `KafkaConsumerConfig` class configures:
+
+- `DeadLetterPublishingRecoverer` to publish failed messages to the DLT.
+- `DefaultErrorHandler` to manage message retries.
+- `FixedBackOff(1000L, 2L)` for the main consumer, providing a one-second interval and two retry attempts after the initial delivery.
+- A separate DLT listener container factory with retry handling.
+
+## 4. Dead Letter Topic (DLT)
+
+When a message repeatedly fails processing, Kafka sends it to the configured DLT.
+
+The `DltConsumerService` listens to `quickbite-orders.DLT`.
+
+It:
+1. Receives the failed Kafka record.
+2. Checks whether the record has already been stored using its source topic, partition and offset.
+3. Creates a `DltEvent` entity.
+4. Stores the order ID, event type, payload, failure reason and Kafka source information.
+5. Saves the record in PostgreSQL with status `PENDING`.
+
+## 5. PostgreSQL DLT Storage
+
+The `DltEvent` entity stores failed events in the `dlt_events` table.
+
+Important fields include:
+- ID
+- Order ID
+- Event type
+- Event payload
+- Status
+- Failure reason
+- Source topic
+- Source partition
+- Source offset
+- Received timestamp
+- Replay started timestamp
+- Replayed timestamp
+
+The `DltEventRepository` extends `JpaRepository` and provides database operations for retrieving, updating and tracking DLT events.
+
+It also contains conditional update queries to manage replay status safely.
+
+## 6. DLT Replay Mechanism
+
+The `DltReplayService` supports replaying failed events.
+
+### Manual event replay
+
+`replayEvents(OrderEvent event)` sends an order event directly to the `quickbite-orders` topic and waits for the Kafka send result.
+
+### Stored event replay
+
+`replayStoredEvent(Long id)`:
+
+1. Retrieves the DLT event from PostgreSQL.
+2. Atomically changes its status from `PENDING` to `REPLAYING`.
+3. Deserializes the stored JSON payload into an `OrderEvent`.
+4. Publishes the event to `quickbite-orders`.
+5. Updates the status to `REPLAYED` after successful publishing.
+6. Records the replay timestamp.
+
+If replay fails, the service records `REPLAY_FAILED`.
+
+If the result is uncertain because the publishing operation was interrupted, it records `REPLAY_UNKNOWN` for manual verification.
+
+## 7. Replay Statuses
+
+| Status | Meaning |
+|---|---|
+| `PENDING` | Event is waiting for replay. |
+| `REPLAYING` | Replay is currently in progress. |
+| `REPLAYED` | Event was successfully published again. |
+| `REPLAY_FAILED` | Replay operation failed. |
+| `REPLAY_UNKNOWN` | Replay outcome is uncertain and requires verification. |
+
+## 8. Stuck Replay Recovery
+
+The service identifies replay operations that have remained in `REPLAYING` status for more than five minutes.
+
+The `getStuckReplayEvents()` method retrieves these records.
+
+The `markStaleReplayAsUnknown(Long id)` method conditionally changes a stale record to `REPLAY_UNKNOWN`.
+
+This prevents an old replay operation from remaining indefinitely in the `REPLAYING` state.
+
+## 9. DLT REST APIs
+
+The `DltReplayController` exposes the following endpoints:
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/dlt/events` | Retrieve all DLT events. |
+| GET | `/api/dlt/events/status/{status}` | Retrieve events by status. |
+| GET | `/api/dlt/events/stuck` | Retrieve stuck replay events. |
+| POST | `/api/dlt/replay` | Replay a supplied order event. |
+| POST | `/api/dlt/{id}/replay` | Replay a stored DLT event. |
+| POST | `/api/dlt/{id}/mark-unknown` | Mark a stale replay as unknown. |
+
+## 10. Testing and Verification
+
+The following functionality was tested:
+
+- Notification Service starts successfully on port `8084`.
+- Kafka order events are consumed.
+- User details are retrieved from User Service.
+- Email notifications are delivered successfully.
+- Failed Kafka messages are routed to `quickbite-orders.DLT`.
+- DLT events are persisted in PostgreSQL.
+- Stored DLT events can be retrieved through REST APIs.
+- Selected DLT events can be replayed.
+- Replay statuses are updated in PostgreSQL.
+- Stuck replay events can be identified and marked `REPLAY_UNKNOWN`.
+
+### Final DLT verification
+
+After completing the controlled recovery test, the synthetic test record was deleted.
+
+The final `GET /api/dlt/events` verification showed only the two real records:
+
+| DLT Event ID | Order ID | Status |
+|---|---|---|
+| 1 | 30 | REPLAYED |
+| 2 | 30 | REPLAYED |
+
+Both records were successfully replayed and retained in PostgreSQL.
+
+## 11. Technology Stack
+
+- Java 21
+- Spring Boot 4.0.9
+- Spring Kafka
+- Apache Kafka 4.1.0
+- PostgreSQL 18
+- Spring Data JPA
+- Spring RestClient
+- Spring Mail
+- Jackson
+- Maven
+- Docker
+
+## 12. Overall Result
+
+The QuickBite Notification Service implements event-driven email notifications using Kafka and Spring Boot. It includes retry handling, Dead Letter Topic processing, PostgreSQL-backed failed-event storage, manual event replay and stuck-replay recovery.
+
+The service has been tested with real order events, email delivery and DLT recovery workflows.

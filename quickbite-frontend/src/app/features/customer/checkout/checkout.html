@@ -1,0 +1,750 @@
+<main class="checkout-container">
+
+   <button
+    type="button"
+    class="back-button"
+    [disabled]="
+        isPlacingOrder ||
+        isRecoveringOrder ||
+        isCreatingPayment ||
+        isCheckingPayments ||
+        isOpeningRazorpay ||
+        isRazorpayOpen ||
+        isVerifyingPayment ||
+        isReconcilingPayment ||
+        isConfirmingOrder ||
+        isCheckoutCompleted ||
+        createdOrder !== null ||
+        isOrderOutcomeUnknown
+    "
+    (click)="backToCart()"
+>
+    ← Back to Cart
+</button>
+
+    <h1>Checkout</h1>
+
+    @if (isRecoveringOrder) {
+
+        <div class="checkout-validation-loading" role="status">
+
+            <span class="validation-spinner"></span>
+
+            <span>Recovering your existing order...</span>
+
+        </div>
+
+    }
+
+    @if (orderRecoveryErrorMessage) {
+
+        <div class="checkout-validation-error" role="alert">
+
+            <p>{{ orderRecoveryErrorMessage }}</p>
+
+          <button
+    type="button"
+    class="return-cart-button"
+    [disabled]="
+        isRecoveringOrder ||
+        isPlacingOrder ||
+        isCreatingPayment ||
+        isCheckingPayments ||
+        isOpeningRazorpay ||
+        isRazorpayOpen ||
+        isVerifyingPayment ||
+        isReconcilingPayment ||
+        isConfirmingOrder ||
+        isCheckoutCompleted
+    "
+    (click)="recoverPendingOrder()"
+>
+    Retry Recovery
+</button>
+
+        </div>
+
+    }
+
+    @if (isValidatingCart) {
+
+        <div class="checkout-validation-loading" role="status">
+
+            <span class="validation-spinner"></span>
+
+            <span>Verifying your cart. Please wait...</span>
+
+        </div>
+
+    }
+
+    @if (cartValidationMessage && !createdOrder) {
+
+        <div class="checkout-validation-error" role="alert">
+
+            <p>{{ cartValidationMessage }}</p>
+
+            <button
+                type="button"
+                class="return-cart-button"
+                [disabled]="
+                    isPlacingOrder ||
+                    isRecoveringOrder ||
+                    isOrderOutcomeUnknown
+                "
+                (click)="backToCart()"
+            >
+                Return to Cart
+            </button>
+
+        </div>
+
+    }
+
+    @if (orderErrorMessage) {
+
+        <div class="order-creation-error" role="alert">
+
+            {{ orderErrorMessage }}
+
+        </div>
+
+    }
+
+    @if (
+        cart &&
+        isCartValid &&
+        !isValidatingCart &&
+        !isRecoveringOrder &&
+        !createdOrder
+    ) {
+
+        <div class="checkout-validation-success" role="status">
+
+            <span>✓</span>
+
+            <span>Your cart has been successfully verified.</span>
+
+        </div>
+
+        <section class="checkout-restaurant">
+
+            <h2>{{ cart.restaurantName }}</h2>
+
+        </section>
+
+    }
+
+    @if (
+        createdOrder ||
+        (cart && isCartValid && !isValidatingCart)
+    ) {
+
+        <section class="customer-information">
+
+            <h2>Customer Information</h2>
+
+            @if (user && isCustomerValid()) {
+
+                <div class="customer-details">
+
+                    <div class="customer-field">
+
+                        <span>Full Name</span>
+
+                        <p>{{ user.name }}</p>
+
+                    </div>
+
+                    <div class="customer-field">
+
+                        <span>Email Address</span>
+
+                        <p>{{ user.email }}</p>
+
+                    </div>
+
+                </div>
+
+            } @else {
+
+                <p class="customer-information-error" role="alert">
+
+                    Unable to retrieve customer information.
+                    Please log in again.
+
+                </p>
+
+            }
+
+        </section>
+
+    }
+
+    @if (createdOrder) {
+
+        <section class="checkout-order-summary">
+
+            <h2>Order Summary</h2>
+
+            <div class="checkout-items">
+
+                @for (
+                    item of createdOrder.items;
+                    track item.menuItemId
+                ) {
+
+                    <div class="checkout-item">
+
+                        <div class="checkout-item-info">
+
+                            <h3>{{ item.itemName }}</h3>
+
+                            <p>
+                                ₹{{ item.price.toFixed(2) }}
+                                × {{ item.quantity }}
+                            </p>
+
+                        </div>
+
+                        <div class="checkout-item-price">
+
+                            ₹{{ item.subtotal.toFixed(2) }}
+
+                        </div>
+
+                    </div>
+
+                }
+
+            </div>
+
+            <div class="checkout-bill-summary">
+
+                <div class="summary-row grand-total">
+
+                    <span>Grand Total</span>
+
+                    <span>
+                        ₹{{ createdOrder.totalAmount.toFixed(2) }}
+                    </span>
+
+                </div>
+
+            </div>
+
+        </section>
+
+    } @else if (
+        cart &&
+        isCartValid &&
+        !isValidatingCart &&
+        !isRecoveringOrder
+    ) {
+
+        <section class="checkout-order-summary">
+
+            <h2>Order Summary</h2>
+
+            <div class="checkout-items">
+
+                @for (item of cart.items; track item.menuItemId) {
+
+                    <div class="checkout-item">
+
+                        <div class="checkout-item-info">
+
+                            <h3>{{ item.name }}</h3>
+
+                            <p>
+                                ₹{{ item.price.toFixed(2) }}
+                                × {{ item.quantity }}
+                            </p>
+
+                        </div>
+
+                        <div class="checkout-item-price">
+
+                            ₹{{ (item.price * item.quantity).toFixed(2) }}
+
+                        </div>
+
+                    </div>
+
+                }
+
+            </div>
+
+            <div class="checkout-bill-summary">
+
+                <div class="summary-row">
+
+                    <span>Total Items</span>
+
+                    <span>{{ getTotalQuantity() }}</span>
+
+                </div>
+
+                <div class="summary-row">
+
+                    <span>Item Total</span>
+
+                    <span>₹{{ getTotalAmount().toFixed(2) }}</span>
+
+                </div>
+
+                <div class="summary-row grand-total">
+
+                    <span>Grand Total</span>
+
+                    <span>₹{{ getTotalAmount().toFixed(2) }}</span>
+
+                </div>
+
+            </div>
+
+        </section>
+
+    }
+
+    @if (
+        (createdOrder && createdOrder.orderStatus === 'PENDING') ||
+        (!createdOrder && cart && isCartValid && !isValidatingCart)
+    ) {
+
+        <section class="checkout-payment-method">
+
+            <h2>Payment Method</h2>
+
+            <label class="payment-option selected-payment">
+
+                <input
+                    type="radio"
+                    name="paymentMethod"
+                    value="RAZORPAY"
+                    [checked]="paymentMethod === 'RAZORPAY'"
+                >
+
+                <div class="payment-option-details">
+
+                    <h3>Online Payment (Razorpay)</h3>
+
+                    <p>
+                        UPI, Credit Card, Debit Card and Net Banking
+                    </p>
+
+                </div>
+
+            </label>
+
+            <label class="payment-option disabled-payment">
+
+                <input
+                    type="radio"
+                    name="paymentMethod"
+                    value="COD"
+                    disabled
+                >
+
+                <div class="payment-option-details">
+
+                    <h3>Cash on Delivery (COD)</h3>
+
+                    <p>Currently unavailable</p>
+
+                </div>
+
+            </label>
+
+            <p class="payment-security-message">
+
+                Your online payment will be processed securely
+                through Razorpay.
+
+            </p>
+
+        </section>
+
+    }
+
+    @if (
+        !createdOrder &&
+        cart &&
+        isCartValid &&
+        !isValidatingCart &&
+        !isRecoveringOrder
+    ) {
+
+        <section class="checkout-place-order">
+
+            <button
+                type="button"
+                class="place-order-button"
+                [disabled]="!canPlaceOrder()"
+                (click)="placeOrder()"
+            >
+
+                @if (isPlacingOrder) {
+
+                    <span class="order-spinner"></span>
+
+                    <span>Placing Order...</span>
+
+                } @else {
+
+                    Place Order — ₹{{ getTotalAmount().toFixed(2) }}
+
+                }
+
+            </button>
+
+            <p class="place-order-message">
+
+                Online payment will be completed through Razorpay.
+
+            </p>
+
+        </section>
+
+    }
+
+    @if (createdOrder) {
+
+        <section class="checkout-place-order">
+
+            <div class="order-creation-success" role="status">
+
+                @if (createdOrder.orderStatus === 'PENDING') {
+
+                    <h3>Order Created Successfully</h3>
+
+                } @else {
+
+                    <h3>Existing Order</h3>
+
+                }
+
+                <p>
+
+                    Order ID: #{{ createdOrder.orderId }}
+
+                </p>
+
+                <p>
+
+                    Status: {{ createdOrder.orderStatus }}
+
+                </p>
+
+                <p>
+
+                    Total Amount:
+                    ₹{{ createdOrder.totalAmount.toFixed(2) }}
+
+                </p>
+
+                @if (createdOrder.orderStatus === 'PENDING') {
+
+                    <p>Order confirmation is pending.</p>
+
+                }
+
+            </div>
+
+           
+
+<section class="checkout-payment-action">
+
+    @if (isCheckingPayments) {
+        <div class="checkout-validation-loading" role="status">
+            <span class="validation-spinner"></span>
+            <span>Checking existing payments...</span>
+        </div>
+    }
+
+    @if (isOpeningRazorpay) {
+        <div class="checkout-validation-loading" role="status">
+            <span class="validation-spinner"></span>
+            <span>Opening Razorpay...</span>
+        </div>
+    }
+
+    @if (isRazorpayOpen) {
+        <div class="checkout-validation-loading" role="status">
+            <span>Complete your payment in the Razorpay window.</span>
+        </div>
+    }
+
+    @if (isVerifyingPayment) {
+        <div class="checkout-validation-loading" role="status">
+            <span class="validation-spinner"></span>
+            <span>Verifying your payment. Please wait...</span>
+        </div>
+    }
+
+    @if (paymentErrorMessage) {
+        <div class="payment-creation-error" role="alert">
+            {{ paymentErrorMessage }}
+        </div>
+    }
+
+    @if (razorpayErrorMessage) {
+        <div class="payment-creation-error" role="alert">
+            {{ razorpayErrorMessage }}
+        </div>
+    }
+
+    @if (isPaymentOutcomeUnknown && !isVerifyingPayment && !isRazorpayOpen && !isOpeningRazorpay && !verifiedPayment) {
+        <div class="payment-outcome-warning" role="alert">
+            <h3>Payment Status Unconfirmed</h3>
+            <p>
+                Your payment status could not be confirmed.
+                Do not attempt another payment until the
+                existing payment status has been verified.
+            </p>
+        </div>
+    }
+
+    @if (
+        !isPaymentChecked &&
+        !isCheckingPayments &&
+        !isCreatingPayment &&
+        !isRecoveringOrder &&
+        !isOrderOutcomeUnknown &&
+        !isOpeningRazorpay &&
+        !isRazorpayOpen &&
+        !isVerifyingPayment &&
+        !isPaymentOutcomeUnknown &&
+        !isReconcilingPayment &&
+        !isConfirmingOrder &&
+        !isCheckoutCompleted &&
+        !verifiedPayment
+    ) {
+        <button
+            type="button"
+            class="return-cart-button"
+            (click)="checkExistingPayments()"
+        >
+            Retry Payment Check
+        </button>
+    }
+
+    @if (existingPayments.length > 0) {
+        <section class="checkout-order-summary">
+
+            <h2>Existing Payments</h2>
+
+            @for (payment of existingPayments; track payment.id) {
+
+                <div class="checkout-item">
+
+                    <div class="checkout-item-info">
+
+                        <h3>Payment #{{ payment.id }}</h3>
+
+                        <p>Status: {{ payment.status }}</p>
+
+                    </div>
+
+                    <div class="checkout-item-price">
+                        ₹{{ payment.amount.toFixed(2) }}
+                    </div>
+
+                </div>
+
+            }
+
+        </section>
+    }
+
+    @if (verifiedPayment && !isPaymentOutcomeUnknown && !isCheckoutCompleted) {
+
+        <div class="payment-creation-success" role="status">
+
+            <h3>Payment Successful ✓</h3>
+
+            <p>
+                Payment ID: #{{ verifiedPayment.id }}
+            </p>
+
+            <p>
+                Order ID: #{{ verifiedPayment.orderId }}
+            </p>
+
+            <p>
+                Amount Paid:
+                ₹{{ verifiedPayment.amount.toFixed(2) }}
+            </p>
+
+            <p>
+                Payment Status: {{ verifiedPayment.status }}
+            </p>
+
+            <p>
+                Razorpay Payment ID:
+                {{ verifiedPayment.razorpayPaymentId }}
+            </p>
+
+            <p>
+                Your payment has been successfully verified.
+            </p>
+
+            <p>
+                Order Status: {{ createdOrder.orderStatus }}
+            </p>
+
+        </div>
+
+    } @else if (
+        createdPayment &&
+        (!isPaymentOutcomeUnknown || isRazorpayOpen || isOpeningRazorpay)
+    ) {
+
+        <div class="payment-creation-success" role="status">
+
+            <h3>Payment Initialized Successfully</h3>
+
+            <p>
+                Payment ID: #{{ createdPayment.paymentId }}
+            </p>
+
+            <p>
+                Amount: ₹{{ createdPayment.amount.toFixed(2) }}
+            </p>
+
+            <p>
+                Status: {{ createdPayment.status }}
+            </p>
+
+            <p>
+                Payment has not been completed yet.
+            </p>
+
+        </div>
+
+        <button
+            type="button"
+            class="place-order-button razorpay-pay-button"
+            [disabled]="!canOpenRazorpay()"
+            (click)="openRazorpay()"
+        >
+
+            @if (isOpeningRazorpay) {
+
+                <span class="order-spinner"></span>
+
+                <span>Opening Razorpay...</span>
+
+            } @else if (isRazorpayOpen) {
+
+                <span>Payment Window Open</span>
+
+            } @else {
+
+                Continue to Razorpay —
+                ₹{{ createdPayment.amount.toFixed(2) }}
+
+            }
+
+        </button>
+
+        <p class="place-order-message">
+            Complete your payment securely through Razorpay.
+        </p>
+
+    } @else if (
+        createdOrder.orderStatus === 'PENDING' &&
+        !hasBlockingPayment() &&
+        !isPaymentOutcomeUnknown &&
+        !isVerifyingPayment
+    ) {
+
+        <button
+            type="button"
+            class="place-order-button"
+            [disabled]="!canCreatePayment()"
+            (click)="createPayment()"
+        >
+
+            @if (isCreatingPayment) {
+
+                <span class="order-spinner"></span>
+
+                <span>Initializing Payment...</span>
+
+            } @else {
+
+                Pay Now —
+                ₹{{ createdOrder.totalAmount.toFixed(2) }}
+
+            }
+
+        </button>
+
+        <p class="place-order-message">
+            Complete your payment securely through Razorpay.
+        </p>
+
+    }
+
+
+    @if (isReconcilingPayment) {
+        <div class="checkout-validation-loading" role="status">
+            <span class="validation-spinner"></span>
+            <span>Checking payment with Razorpay...</span>
+        </div>
+    }
+
+    @if (isPaymentOutcomeUnknown && !verifiedPayment && !isRazorpayOpen && !isOpeningRazorpay && !isVerifyingPayment) {
+        <button type="button" class="return-cart-button"
+            [disabled]="isReconcilingPayment || isCheckingPayments || isCreatingPayment || isRecoveringOrder || isConfirmingOrder"
+            (click)="reconcilePayment()">
+            Check Payment Status
+        </button>
+    }
+
+    @if (verifiedPayment && !isCheckoutCompleted) {
+        <div class="order-confirmation-pending">
+            @if (isConfirmingOrder) {
+                <div class="checkout-validation-loading" role="status">
+                    <span class="validation-spinner"></span>
+                    <span>Checking order confirmation...</span>
+                </div>
+            }
+            @if (orderConfirmationMessage) {
+                <p role="status">{{ orderConfirmationMessage }}</p>
+            }
+            <button type="button" class="return-cart-button"
+                [disabled]="isConfirmingOrder || isReconcilingPayment || isVerifyingPayment || isCheckingPayments || isRecoveringOrder"
+                (click)="checkOrderConfirmation()">
+                Check Order Status
+            </button>
+        </div>
+    }
+
+    @if (isCheckoutCompleted && createdOrder && verifiedPayment) {
+        <div class="checkout-completed" role="status">
+            <div class="checkout-success-icon">✓</div>
+            <h2>Order Confirmed!</h2>
+            <p>Your payment was successful.</p>
+            <p>Order ID: #{{ createdOrder.orderId }}</p>
+            <p>Amount Paid: ₹{{ verifiedPayment.amount.toFixed(2) }}</p>
+            <p>Status: {{ createdOrder.orderStatus }}</p>
+            <button type="button" class="place-order-button" (click)="continueShopping()">
+                Continue Shopping
+            </button>
+        </div>
+    }
+
+    @if (cartCleanupMessage) {
+        <div class="cart-cleanup-message" role="status">{{ cartCleanupMessage }}</div>
+    }
+
+</section>
+
+
+        </section>
+
+    }
+
+</main>

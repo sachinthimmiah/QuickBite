@@ -1,0 +1,49 @@
+<div class="login-container">
+
+
+
+
+
+
+<h1>QuickBite</h1>
+<h2>Login</h2>
+
+@if (successMessage) {
+    <p class="success-message">{{ successMessage }}</p>
+}
+
+<form>
+
+
+    <div>
+   <label>Email</label>
+<input type="email" placeholder="Enter your email" name="email" [(ngModel)]="email">
+    </div>
+
+    <div>
+   <label>Password</label>
+<input type="password" placeholder="Enter your password" name="password" [(ngModel)]="password">
+    </div>
+
+    <p class="forgot-password-link">
+  <a routerLink="/forgot-password">Forgot Password?</a>
+</p>
+
+   @if (errorMessage) {
+    <p class="error-message">{{ errorMessage }}</p>
+}
+
+<button  type="button" (click)="login()" [disabled]="isloading"> @if (isloading) {
+        <span class="spinner"></span> Logging in...
+    } @else {
+        Login
+    }</button>
+
+</form>
+
+<p class="register-link">
+    Don't have an account?
+    <a routerLink="/register">Register</a>
+</p>
+
+</div>

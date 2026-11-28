@@ -1,0 +1,530 @@
+
+<header class="navbar">
+
+    <div class="brand">QuickBite</div>
+
+    <button
+        type="button"
+        class="secondary-button"
+        [disabled]="isCancelling"
+        (click)="backToDashboard()">
+        ← Back to Dashboard
+    </button>
+
+</header>
+
+<main class="order-history-container">
+
+    <section class="page-header">
+
+        <div>
+            <h1>My Orders</h1>
+            <p>View your orders, payments and order progress.</p>
+        </div>
+
+        <button
+            type="button"
+            class="primary-button"
+            [disabled]="isloading || isLoadingDetails || isCancelling"
+            (click)="loadOrders()">
+            {{ isloading ? 'Refreshing...' : 'Refresh Orders' }}
+        </button>
+
+    </section>
+
+    <div class="filter-container">
+
+        @for (status of orderStatuses; track status) {
+
+            <button
+                type="button"
+                [class.active]="selectedStatus === status"
+                [attr.aria-pressed]="selectedStatus === status"
+                [disabled]="isloading || isLoadingDetails || isCancelling"
+                (click)="filterByStatus(status)">
+                {{ getStatusLabel(status) }}
+            </button>
+
+        }
+
+    </div>
+
+    @if (isloading) {
+
+        <div class="state-container" role="status">
+            <div class="loading-spinner"></div>
+            <h3>Loading your orders...</h3>
+        </div>
+
+    } @else if (errorMessage) {
+
+        <div class="state-container" role="alert">
+
+            <h3>Unable to load orders</h3>
+
+            <p class="error-message">{{ errorMessage }}</p>
+
+            <button
+                type="button"
+                class="primary-button"
+                (click)="loadOrders()">
+                Retry
+            </button>
+
+        </div>
+
+    } @else if (orders.length === 0) {
+
+        <div class="state-container">
+
+            <h3>No orders yet</h3>
+
+            <p>Your orders will appear here.</p>
+
+            <button
+                type="button"
+                class="primary-button"
+                (click)="backToDashboard()">
+                Browse Restaurants
+            </button>
+
+        </div>
+
+    } @else if (filteredOrders.length === 0) {
+
+        <div class="state-container">
+
+            <h3>No matching orders</h3>
+
+            <button
+                type="button"
+                class="primary-button"
+                (click)="filterByStatus('ALL')">
+                View All Orders
+            </button>
+
+        </div>
+
+    } @else {
+
+        <p class="order-count">
+            Showing {{ filteredOrders.length }} of {{ orders.length }} orders
+        </p>
+
+        <div class="orders-list">
+
+            @for (order of filteredOrders; track order.orderId) {
+
+                <article class="order-card">
+
+                    <div class="order-card-header">
+
+                        <div class="restaurant-information">
+
+                            @if (restaurantImages[order.restaurantId]) {
+
+                                <img
+                                    class="restaurant-image"
+                                    [src]="restaurantImages[order.restaurantId]"
+                                    [alt]="getRestaurantName(order.restaurantId)"
+                                    (error)="handleImageError(order.restaurantId)"
+                                    loading="lazy">
+
+                            } @else {
+
+                                <div class="restaurant-placeholder">
+                                    🍽
+                                </div>
+
+                            }
+
+                            <div class="order-heading">
+
+                                <h2>
+                                    {{ getRestaurantName(order.restaurantId) }}
+                                </h2>
+
+                                <p>Order #{{ order.orderId }}</p>
+
+                                <p>
+                                    {{ order.createdAt | date:'dd MMM yyyy, hh:mm a' }}
+                                </p>
+
+                            </div>
+
+                        </div>
+
+                        <span
+                            class="status-badge"
+                            [class]="getStatusClass(order.orderStatus)">
+                            {{ getStatusLabel(order.orderStatus) }}
+                        </span>
+
+                    </div>
+
+                    <div class="order-summary">
+
+                        <div class="summary-field">
+
+                            <span class="field-label">Order ID</span>
+
+                            <strong>#{{ order.orderId }}</strong>
+
+                        </div>
+
+                        <div class="summary-field">
+
+                            <span class="field-label">Total Items</span>
+
+                            <strong>{{ getTotalQuantity(order) }}</strong>
+
+                        </div>
+
+                        <div class="summary-field">
+
+                            <span class="field-label">Order Amount</span>
+
+                            <strong class="order-amount">
+                                ₹{{ order.totalAmount | number:'1.2-2' }}
+                            </strong>
+
+                        </div>
+
+                    </div>
+
+                    <div class="item-preview">
+
+                        @for (item of order.items; track item.menuItemId; let last = $last) {
+
+                            {{ item.quantity }} × {{ item.itemName }}
+
+                            @if (!last) {
+                                <span>, </span>
+                            }
+
+                        }
+
+                    </div>
+
+                    <div class="order-actions">
+
+                        <button
+                            type="button"
+                            class="secondary-button"
+                            [disabled]="isLoadingDetails || isCancelling"
+                            [attr.aria-expanded]="expandedOrderId === order.orderId"
+                            (click)="toggleOrderDetails(order.orderId)">
+
+                            {{ expandedOrderId === order.orderId
+                                ? 'Hide Details ↑'
+                                : 'View Details ↓' }}
+
+                        </button>
+
+                    </div>
+
+                    @if (expandedOrderId === order.orderId) {
+
+                        <section class="order-details">
+
+                            <div class="section-header">
+
+                                <h3>Order Details</h3>
+
+                                <button
+                                    type="button"
+                                    class="secondary-button"
+                                    [disabled]="isLoadingDetails || isCancelling"
+                                    (click)="loadOrderDetails(order.orderId)">
+
+                                    {{ isLoadingDetails
+                                        ? 'Refreshing...'
+                                        : 'Refresh Status' }}
+
+                                </button>
+
+                            </div>
+
+                            @if (cancellationMessage) {
+
+                                <div class="success-message" role="status">
+                                    {{ cancellationMessage }}
+                                </div>
+
+                            }
+
+                            @if (cancellationErrorMessage) {
+
+                                <div class="error-message" role="alert">
+                                    {{ cancellationErrorMessage }}
+                                </div>
+
+                            }
+
+                            @if (isLoadingDetails) {
+
+                                <p role="status">Loading latest order details...</p>
+
+                            } @else if (detailsErrorMessage) {
+
+                                <p class="error-message" role="alert">
+                                    {{ detailsErrorMessage }}
+                                </p>
+
+                            } @else if (orderDetails[order.orderId]; as details) {
+
+                                <div class="table-container">
+
+                                    <table class="items-table">
+
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">Item</th>
+                                                <th scope="col">Price</th>
+                                                <th scope="col">Quantity</th>
+                                                <th scope="col">Subtotal</th>
+                                            </tr>
+                                        </thead>
+
+                                        <tbody>
+
+                                            @for (item of details.order.items; track item.menuItemId) {
+
+                                                <tr>
+                                                    <td>{{ item.itemName }}</td>
+                                                    <td>₹{{ item.price | number:'1.2-2' }}</td>
+                                                    <td>{{ item.quantity }}</td>
+                                                    <td>₹{{ item.subtotal | number:'1.2-2' }}</td>
+                                                </tr>
+
+                                            }
+
+                                        </tbody>
+
+                                    </table>
+
+                                </div>
+
+                                <div class="total-row">
+
+                                    <span>Total Amount</span>
+
+                                    <strong>
+                                        ₹{{ details.order.totalAmount | number:'1.2-2' }}
+                                    </strong>
+
+                                </div>
+
+                                <section class="payment-section">
+
+                                    <h3>Payment Information</h3>
+
+                                    @if (details.paymentError) {
+
+                                        <p class="error-message">
+                                            Unable to retrieve payment information.
+                                            Refresh status to try again.
+                                        </p>
+
+                                    } @else {
+
+                                        <div class="information-row">
+
+                                            <span>Payment Status</span>
+
+                                            <strong
+                                                class="status-badge"
+                                                [class]="getStatusClass(getPaymentStatus(order.orderId))">
+
+                                                {{ getStatusLabel(getPaymentStatus(order.orderId)) }}
+
+                                            </strong>
+
+                                        </div>
+
+                                        @if (getCurrentPayment(order.orderId); as payment) {
+
+                                            <div class="information-row">
+
+                                                <span>Payment Method</span>
+
+                                                <strong>{{ payment.paymentMethod }}</strong>
+
+                                            </div>
+
+                                            <div class="information-row">
+
+                                                <span>Payment Amount</span>
+
+                                                <strong>
+                                                    ₹{{ payment.amount | number:'1.2-2' }}
+                                                </strong>
+
+                                            </div>
+
+                                            <div class="information-row">
+
+                                                <span>Payment ID</span>
+
+                                                <strong>#{{ payment.id }}</strong>
+
+                                            </div>
+
+                                            @if (payment.razorpayPaymentId) {
+
+                                                <div class="information-row">
+
+                                                    <span>Transaction Reference</span>
+
+                                                    <strong>
+                                                        {{ payment.razorpayPaymentId }}
+                                                    </strong>
+
+                                                </div>
+
+                                            }
+
+                                        }
+
+                                    }
+
+                                </section>
+
+                                @if (order.orderStatus === 'CANCELLED' ||
+                                     order.orderStatus === 'CANCELLING') {
+
+                                    <section class="cancelled-section">
+
+                                        <h3>
+                                            {{ order.orderStatus === 'CANCELLED'
+                                                ? 'Order Cancelled'
+                                                : 'Cancellation in Progress' }}
+                                        </h3>
+
+                                        <p>{{ getRefundMessage(order) }}</p>
+
+                                    </section>
+
+                                } @else {
+
+                                    <section class="tracking-section">
+
+                                        <h3>Order Progress</h3>
+
+                                        <div class="timeline">
+
+                                            @for (step of getOrderProgress(order); track step.label) {
+
+                                                <div
+                                                    class="timeline-step"
+                                                    [class.completed]="step.completed"
+                                                    [class.current]="step.current">
+
+                                                    <div class="timeline-marker">
+
+                                                        @if (step.completed) {
+                                                            ✓
+                                                        } @else {
+                                                            ○
+                                                        }
+
+                                                    </div>
+
+                                                    <div class="timeline-content">
+
+                                                        <strong>{{ step.label }}</strong>
+
+                                                        @if (step.completed || step.current) {
+                                                            <p>{{ step.description }}</p>
+                                                        }
+
+                                                    </div>
+
+                                                </div>
+
+                                            }
+
+                                        </div>
+
+                                    </section>
+
+                                }
+
+                                @if (canCancelOrder(order) &&
+                                     cancelConfirmationOrderId !== order.orderId) {
+
+                                    <div class="cancellation-actions">
+
+                                        <button
+                                            type="button"
+                                            class="danger-button"
+                                            (click)="requestCancellation(order)">
+                                            Cancel Order
+                                        </button>
+
+                                    </div>
+
+                                }
+
+                                @if (cancelConfirmationOrderId === order.orderId) {
+
+                                    <div class="confirmation-panel">
+
+                                        <h3>Cancel Order #{{ order.orderId }}?</h3>
+
+                                        <p>
+                                            This action cannot be undone.
+                                            If payment was successful, the backend
+                                            will handle the applicable refund.
+                                        </p>
+
+                                        <div class="confirmation-actions">
+
+                                            <button
+                                                type="button"
+                                                class="secondary-button"
+                                                [disabled]="isCancelling"
+                                                (click)="dismissCancellation()">
+                                                Keep Order
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                class="danger-button"
+                                                [disabled]="isCancelling"
+                                                (click)="cancelOrder(order.orderId)">
+
+                                                {{ isCancelling
+                                                    ? 'Cancelling...'
+                                                    : 'Confirm Cancellation' }}
+
+                                            </button>
+
+                                        </div>
+
+                                    </div>
+
+                                }
+
+                            } @else {
+
+                                <p>
+                                    Refresh status to retrieve the latest
+                                    order and payment information.
+                                </p>
+
+                            }
+
+                        </section>
+
+                    }
+
+                </article>
+
+            }
+
+        </div>
+
+    }
+
+</main>
